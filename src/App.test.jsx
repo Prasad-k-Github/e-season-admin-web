@@ -521,4 +521,21 @@ describe('admin tools', () => {
     await user.click(screen.getByText('Kamala Silva'));
     expect(await screen.findByText(/by Nimal Officer/)).toBeInTheDocument();
   });
+
+  it('imports institutions from pasted CSV', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/stations': () => [],
+      'GET /api/admin/institutions': () => [],
+      'POST /api/admin/institutions/import': () => ({ added: 2, updated: 0, unchanged: 0, errors: [] }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Institutions' }));
+    await user.click(await screen.findByLabelText('Or paste the rows'));
+    await user.paste('Name,Official number\nDepartment of Testing,GOV-1');
+    await user.click(screen.getByRole('button', { name: 'Import institutions' }));
+    expect(await screen.findByText(/2 added/)).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/admin/institutions/import' && c.body.csv.includes('Department of Testing'))).toBe(true);
+  });
 });

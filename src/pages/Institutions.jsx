@@ -30,6 +30,34 @@ function RefCell({ inst, onSaved }) {
   );
 }
 
+function ImportInstitutions({ onDone }) {
+  const [csv, setCsv] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState('');
+  async function pick(e) { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }
+  async function send(e) {
+    e.preventDefault(); setErr(''); setRes(null); setBusy(true);
+    try { setRes(await api.importInstitutions(csv)); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <form className="import" onSubmit={send}>
+      <p className="hint">Upload or paste a CSV with the columns <code>Name, Official number</code> (the number is optional).
+        A name that already exists is kept; its official number is updated when you give one. Each new institution gets its own organisation code.</p>
+      <label>CSV file<input type="file" accept=".csv,text/csv" onChange={pick} /></label>
+      <label>Or paste the rows<textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder="Name,Official number" /></label>
+      <button className="primary" disabled={busy || !csv.trim()}>{busy ? 'Importing…' : 'Import institutions'}</button>
+      {err && <div className="error">{err}</div>}
+      {res && (
+        <div className={res.errors.length ? 'error' : 'ok'}>
+          {res.added} added, {res.updated} updated, {res.unchanged} already there, {res.errors.length} skipped.
+          {res.errors.slice(0, 10).map((x) => <small key={x.line}>Line {x.line}: {x.message}</small>)}
+        </div>
+      )}
+    </form>
+  );
+}
+
 export default function Institutions() {
   const { data, error, reload } = useLoad(api.institutions);
   const [name, setName] = useState('');
@@ -67,6 +95,10 @@ export default function Institutions() {
         </form>
         {msg && <div className="ok">{msg}</div>}
         {(err || error) && <div className="error">{err || error}</div>}
+      </div>
+      <div className="card">
+        <h3>Import many institutions</h3>
+        <ImportInstitutions onDone={reload} />
       </div>
       <input className="search" placeholder="Search by name or official number…" value={q} onChange={(e) => setQ(e.target.value)} />
       {data && list.length === 0 && <Empty hint="Try a different search, or add the institution above.">No institutions found.</Empty>}

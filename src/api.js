@@ -84,6 +84,7 @@ export const api = {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '' && v != null)).toString();
     return json(`/admin/fares${qs ? `?${qs}` : ''}`);
   },
+  importInstitutions: (csv) => post('/admin/institutions/import', { csv }),
   importFares: (csv) => post('/admin/fares/import', { csv }),
   updateFare: (id, amountLkr) => patch(`/admin/fares/${id}`, { amountLkr }),
   deleteFare: (id) => json(`/admin/fares/${id}`, { method: 'DELETE' }),
