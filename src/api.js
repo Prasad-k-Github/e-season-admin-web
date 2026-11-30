@@ -90,5 +90,8 @@ export const api = {
   createFare: (d) => post('/admin/fares', d),
   windows: () => json('/admin/application-windows'),
   createWindow: (d) => post('/admin/application-windows', d),
-  audit: (limit = 100) => json(`/admin/audit?limit=${limit}`),
+  audit: (f = {}) => json(`/admin/audit?limit=100&action=${encodeURIComponent(f.action || '')}&entity=${encodeURIComponent(f.entity || '')}&from=${f.from || ''}&to=${f.to || ''}`),
+  updateStation: (id, d) => patch(`/admin/stations/${id}`, d),
+  reportSummary: (from, to) => json(`/admin/reports/summary?from=${from || ''}&to=${to || ''}`),
+  salesCsvUrl: async (from, to) => URL.createObjectURL(await (await raw(`/admin/reports/export.csv?from=${from || ''}&to=${to || ''}`)).blob()),
 };

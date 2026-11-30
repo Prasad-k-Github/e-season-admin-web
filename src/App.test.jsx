@@ -472,4 +472,24 @@ describe('admin tools', () => {
     await user.click(screen.getByRole('button', { name: 'Switch account off' }));
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/passengers/p1/active' && c.body.isDisabled === true && c.body.reason === 'Fake documents')).toBe(true));
   });
+
+  it('shows the report totals and filters the audit log', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/reports/summary': () => ({ payments: 3, paidLkr: 2400, refundedLkr: 400, netLkr: 2000, failedPayments: 1,
+        topRoutes: [{ fromStation: 'Fort', toStation: 'Galle', tickets: 2, amountLkr: 1600 }], byClass: [{ ticketClass: 'second', tickets: 3, amountLkr: 2400 }] }),
+      'GET /api/admin/audit': () => [],
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Reports' }));
+    expect(await screen.findByText('Fort to Galle')).toBeInTheDocument();
+    expect(screen.getByText('Rs. 2,000')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Audit log' }));
+    await user.type(await screen.findByLabelText('Action'), 'ticket');
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/admin/audit' && c.search.includes('action=ticket'))).toBe(true));
+  });
 });

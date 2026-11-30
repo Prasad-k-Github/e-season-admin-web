@@ -13,12 +13,13 @@ import Account from './pages/Account.jsx';
 import Overview from './pages/Overview.jsx';
 import Passengers from './pages/Passengers.jsx';
 import Tickets from './pages/Tickets.jsx';
+import Reports from './pages/Reports.jsx';
 import { Icon, Avatar } from './ui.jsx';
 
-const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', tickets: 'apps', apps: 'apps', institutions: 'building', staff: 'staff',
+const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', tickets: 'apps', reports: 'overview', apps: 'apps', institutions: 'building', staff: 'staff',
   catalog: 'catalog', audit: 'audit', account: 'account', changes: 'changes', employees: 'employees', none: 'account' };
 const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', employees: 'People', staff: 'People',
-  tickets: 'People', institutions: 'Setup', catalog: 'Setup', audit: 'Setup', account: 'Me' };
+  tickets: 'People', reports: 'Setup', institutions: 'Setup', catalog: 'Setup', audit: 'Setup', account: 'Me' };
 
 const portalFromHash = () => (window.location.hash === '#/institution' ? 'institution' : 'admin');
 const goPortal = (p) => { window.location.hash = `#/${p}`; };
@@ -28,7 +29,7 @@ const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution o
 function tabsFor(role) {
   if (role === 'admin') {
     return [['overview', 'Overview', Overview], ['queue', 'Identity checks', Queue], ['apps', 'Season applications', Applications],
-      ['passengers', 'Passengers', Passengers], ['tickets', 'Tickets & payments', Tickets], ['staff', 'Staff accounts', StaffPage],
+      ['passengers', 'Passengers', Passengers], ['tickets', 'Tickets & payments', Tickets], ['reports', 'Reports', Reports], ['staff', 'Staff accounts', StaffPage],
       ['institutions', 'Institutions', Institutions], ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit],
       ['account', 'My account', Account]];
   }

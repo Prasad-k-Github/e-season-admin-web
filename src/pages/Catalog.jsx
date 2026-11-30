@@ -7,6 +7,26 @@ const CLASSES = { first: 'First', second: 'Second', third: 'Third' };
 const PERIODS = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };
 const dateOnly = (d) => String(d || '').slice(0, 10);
 
+function StationRow({ s, reload }) {
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState({ name: s.name, line: s.line || '', hasSeatReservation: !!s.hasSeatReservation });
+  const [err, setErr] = useState('');
+  async function save() {
+    setErr('');
+    try { await api.updateStation(s.id, { name: f.name.trim(), line: f.line.trim(), hasSeatReservation: f.hasSeatReservation }); setEdit(false); reload(); } catch (x) { setErr(x.message); }
+  }
+  if (!edit) {
+    return (<tr><td>{s.name}</td><td>{s.line || ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td>
+      <td><button className="link" onClick={() => setEdit(true)} aria-label={`Edit ${s.name}`}>Edit</button></td></tr>);
+  }
+  return (
+    <tr><td><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label={`Name of ${s.name}`} /></td>
+      <td><input value={f.line} onChange={(e) => setF({ ...f, line: e.target.value })} aria-label={`Line of ${s.name}`} /></td>
+      <td><input type="checkbox" checked={f.hasSeatReservation} onChange={(e) => setF({ ...f, hasSeatReservation: e.target.checked })} aria-label={`Seat reservation at ${s.name}`} /></td>
+      <td><button className="link" onClick={save}>Save</button> <button className="link" onClick={() => setEdit(false)}>Cancel</button>{err && <small className="bad-text"> {err}</small>}</td></tr>
+  );
+}
+
 function Stations({ stations, reload }) {
   const [f, setF] = useState({ name: '', line: '', hasSeatReservation: false });
   const [msg, setMsg] = useState('');
@@ -33,8 +53,8 @@ function Stations({ stations, reload }) {
       {msg && <div className="ok">{msg}</div>}{err && <div className="error">{err}</div>}
       <input className="search" placeholder="Search stations…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="table-scroll"><table>
-        <thead><tr><th>Name</th><th>Line</th><th>Seat reservation</th></tr></thead>
-        <tbody>{stations.filter((s) => `${s.name} ${s.line || ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((s) => (<tr key={s.id}><td>{s.name}</td><td>{s.line || ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td></tr>))}</tbody>
+        <thead><tr><th>Name</th><th>Line</th><th>Seat reservation</th><th></th></tr></thead>
+        <tbody>{stations.filter((s) => `${s.name} ${s.line || ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((s) => <StationRow key={s.id} s={s} reload={reload} />)}</tbody>
       </table></div>
     </div>
   );
