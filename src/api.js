@@ -45,6 +45,7 @@ export const api = {
   institutionDecision: (id, decision, reason) => post(`/staff/users/${id}/institution-decision`, { decision, reason }),
   verificationDecision: (id, decision, reason) => post(`/staff/users/${id}/verification-decision`, { decision, reason }),
   publicInstitutions: () => json('/institutions'),
+  officerEmailCode: (email) => post('/auth/staff/register-officer/email-code', { email }),
   registerOfficer: (d) => post('/auth/staff/register-officer', d),
   forgotPassword: (email) => post('/auth/staff/password/forgot', { email }),
   resetPassword: (email, code, newPassword) => post('/auth/staff/password/reset', { email, code, newPassword }),

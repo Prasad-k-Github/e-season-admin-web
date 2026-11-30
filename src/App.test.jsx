@@ -52,6 +52,7 @@ describe('login and officer registration', () => {
     window.location.hash = '#/institution';
     const calls = mockApi({
       'GET /api/institutions': () => [{ id: 'i1', name: 'Ministry of Education' }],
+      'POST /api/auth/staff/register-officer/email-code': () => ({ sent: true, devCode: '123456' }),
       'POST /api/auth/staff/register-officer': () => ({ status: 'pending_approval' }),
     });
     const user = userEvent.setup();
@@ -63,16 +64,22 @@ describe('login and officer registration', () => {
     await user.selectOptions(screen.getByLabelText('Institution'), 'i1');
     await user.type(screen.getByLabelText(/^Password/), 'Password#123');
     await user.type(screen.getByLabelText('Confirm password'), 'Different#123');
-    await user.click(screen.getByRole('button', { name: 'Register' }));
+    await user.click(screen.getByRole('button', { name: 'Send verification code' }));
     expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument();
     expect(calls.some((c) => c.key.includes('register-officer'))).toBe(false);
 
     await user.clear(screen.getByLabelText('Confirm password'));
     await user.type(screen.getByLabelText('Confirm password'), 'Password#123');
+    await user.click(screen.getByRole('button', { name: 'Send verification code' }));
+    expect(await screen.findByText('Demo mode: your code is 123456')).toBeInTheDocument();
+    expect(calls.find((c) => c.key.endsWith('email-code')).body).toEqual({ email: 'kamala@t.test' });
+    expect(calls.some((c) => c.key === 'POST /api/auth/staff/register-officer')).toBe(false); // not created until the code is entered
+
+    await user.type(screen.getByLabelText('Verification code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByText('Registration sent')).toBeInTheDocument();
-    const sent = calls.find((c) => c.key.includes('register-officer')).body;
-    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1' });
+    const sent = calls.find((c) => c.key === 'POST /api/auth/staff/register-officer').body;
+    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1', code: '123456' });
   });
 });
 

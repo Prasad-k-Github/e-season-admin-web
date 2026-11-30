@@ -32,38 +32,62 @@ function AuthShell({ children, portal = 'admin' }) {
 
 function RegisterOfficer({ onBack }) {
   const [institutions, setInstitutions] = useState([]);
-  const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '' });
+  const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '', code: '' });
+  const [step, setStep] = useState('details'); // details -> code -> done
+  const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   useEffect(() => { api.publicInstitutions().then(setInstitutions).catch((e) => setError(e.message)); }, []);
 
-  async function submit(e) {
+  async function sendCode(e) {
     e.preventDefault();
     setError('');
     if (f.password !== f.confirm) return setError('The two passwords are not the same.');
     setBusy(true);
+    try { const r = await api.officerEmailCode(f.email.trim()); setDevCode(r.devCode || ''); setStep('code'); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setError(''); setBusy(true);
     try {
-      await api.registerOfficer({ fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, institutionId: f.institutionId });
-      setDone(true);
+      await api.registerOfficer({ fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, institutionId: f.institutionId, code: f.code.trim() });
+      setStep('done');
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
 
-  if (done) {
+  if (step === 'done') {
     return (
       <div className="auth-card">
         <h1>Registration sent</h1>
-        <p className="muted">An administrator has to approve your account before you can sign in. Try signing in again later.</p>
+        <p className="muted">Your e-mail is verified. An administrator has to approve your account before you can sign in. Try signing in again later.</p>
         <button className="primary" onClick={onBack}>Back to sign in</button>
       </div>
     );
   }
+  if (step === 'code') {
+    return (
+      <form className="auth-card" onSubmit={submit}>
+        <h1>Verify your <span>e-mail</span></h1>
+        <p className="muted">We sent a 6-digit code to {f.email}. It works for 10 minutes.</p>
+        {devCode && <div className="ok">Demo mode: your code is {devCode}</div>}
+        <label>Verification code<input inputMode="numeric" maxLength={6} value={f.code} onChange={set('code')} required autoFocus /></label>
+        {error && <div className="error">{error}</div>}
+        <div className="row">
+          <button className="primary" disabled={busy}>{busy ? 'Registering…' : 'Register'}</button>
+          <button type="button" className="ghost" onClick={() => { setStep('details'); setError(''); }}>Back</button>
+        </div>
+        <p className="muted switch">Wrong address or no code? <button type="button" className="link" onClick={() => { setStep('details'); setError(''); }}>Change e-mail or send again</button></p>
+      </form>
+    );
+  }
   return (
-    <form className="auth-card" onSubmit={submit}>
+    <form className="auth-card" onSubmit={sendCode}>
       <h1>Officer <span>registration</span></h1>
-      <p className="muted">For officers of an institution. An administrator approves new accounts.</p>
+      <p className="muted">For officers of an institution. We verify your e-mail first, then an administrator approves the account.</p>
       <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} autoFocus /></label>
       <label>E-mail<input type="email" value={f.email} onChange={set('email')} required /></label>
       <label>Institution
@@ -76,7 +100,7 @@ function RegisterOfficer({ onBack }) {
       <label>Confirm password<input type="password" value={f.confirm} onChange={set('confirm')} required minLength={8} /></label>
       {error && <div className="error">{error}</div>}
       <div className="row">
-        <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Register'}</button>
+        <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send verification code'}</button>
         <button type="button" className="ghost" onClick={onBack}>Back</button>
       </div>
     </form>
