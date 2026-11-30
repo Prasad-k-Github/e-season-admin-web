@@ -235,6 +235,42 @@ function Fares({ stations }) {
   );
 }
 
+function TrainTimes() {
+  const { data, reload } = useLoad(api.timetableSummary);
+  const [csv, setCsv] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState('');
+  async function pick(e) { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }
+  async function send(e) {
+    e.preventDefault(); setErr(''); setRes(null); setBusy(true);
+    try { setRes(await api.importTimetable(csv)); reload(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  const sample = data && data.sources.find((x) => x.source === 'sample');
+  return (
+    <div className="card">
+      <h2>Train times</h2>
+      <p className="muted">{data ? `${data.trains} trains, ${data.rows} rows loaded.` : 'Loading…'}
+        {sample ? ' Some rows are invented sample data; passengers see a "sample data" notice until you import the real timetable.' : ''}</p>
+      <form className="import" onSubmit={send}>
+        <p className="hint">Upload or paste a CSV with the columns <code>From, To, Train no, Train name, Type, Departs, Arrives, Runs on, Source</code>.
+          Times are 24 hour (06:35). Runs on is Daily, Weekdays, Weekends, Saturday, Sunday or days like Mon;Wed;Fri. Station names must match the Stations list.
+          Leave Source empty (or write official) for real timetable data; write sample for invented demo rows. A row for the same train and stations updates its times.</p>
+        <label>CSV file<input type="file" accept=".csv,text/csv" onChange={pick} /></label>
+        <label>Or paste the rows<textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder="From,To,Train no,Train name,Type,Departs,Arrives,Runs on" /></label>
+        <button className="primary" disabled={busy || !csv.trim()}>{busy ? 'Importing…' : 'Import train times'}</button>
+        {err && <div className="error">{err}</div>}
+        {res && (
+          <div className={res.errors.length ? 'error' : 'ok'}>
+            {res.added} added, {res.updated} updated, {res.errors.length} skipped.
+            {res.errors.slice(0, 10).map((x) => <small key={x.line}>Line {x.line}: {x.message}</small>)}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}
+
 /** A month's season tickets can be bought from the 25th of the month before until the 5th of that month. */
 export function windowFor(month) {
   const m = /^(\d{4})-(\d{2})$/.exec(month || '');
@@ -278,7 +314,7 @@ function Windows() {
   );
 }
 
-const SECTIONS = [['fares', 'Fares'], ['stations', 'Stations'], ['windows', 'Application windows']];
+const SECTIONS = [['fares', 'Fares'], ['stations', 'Stations'], ['times', 'Train times'], ['windows', 'Application windows']];
 
 export default function Catalog() {
   const st = useLoad(api.stations);
@@ -297,6 +333,7 @@ export default function Catalog() {
       {st.error && <div className="error">{st.error}</div>}
       {section === 'fares' && <Fares stations={stations} />}
       {section === 'stations' && <Stations stations={stations} reload={st.reload} />}
+      {section === 'times' && <TrainTimes />}
       {section === 'windows' && <Windows />}
     </section>
   );

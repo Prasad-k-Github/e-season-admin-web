@@ -558,4 +558,25 @@ describe('admin tools', () => {
     await user.click(screen.getByRole('button', { name: 'Add window' }));
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/application-windows' && c.body.monthFor === '2027-01' && c.body.opensOn === '2026-12-25')).toBe(true));
   });
+
+  it('imports train times and warns that sample rows are invented', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/fares': () => ({ total: 0, limit: 30, offset: 0, items: [], categories: { ticketClass: {}, period: {}, passengerType: {} } }),
+      'GET /api/admin/timetable': () => ({ rows: 774, trains: 18, sources: [{ source: 'sample', rows: 774 }] }),
+      'POST /api/admin/timetable/import': () => ({ added: 1, updated: 0, errors: [] }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Stations & fares' }));
+    await user.click(await screen.findByRole('tab', { name: 'Train times' }));
+    expect(await screen.findByText(/18 trains, 774 rows loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/invented sample data/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Or paste the rows'));
+    await user.paste('From,To,Train no,Departs,Arrives\nColombo Fort,Galle,1,06:00,08:00');
+    await user.click(screen.getByRole('button', { name: 'Import train times' }));
+    expect(await screen.findByText(/1 added/)).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/admin/timetable/import' && c.body.csv.includes('Colombo Fort'))).toBe(true);
+  });
 });

@@ -85,6 +85,8 @@ export const api = {
     return json(`/admin/fares${qs ? `?${qs}` : ''}`);
   },
   importInstitutions: (csv) => post('/admin/institutions/import', { csv }),
+  timetableSummary: () => json('/admin/timetable'),
+  importTimetable: (csv) => post('/admin/timetable/import', { csv }),
   importFares: (csv) => post('/admin/fares/import', { csv }),
   updateFare: (id, amountLkr) => patch(`/admin/fares/${id}`, { amountLkr }),
   deleteFare: (id) => json(`/admin/fares/${id}`, { method: 'DELETE' }),
