@@ -602,4 +602,23 @@ describe('admin tools', () => {
     const post = calls.find((c) => c.key === 'POST /api/admin/announcements');
     expect(post.body).toMatchObject({ title: 'Poson special trains', pinned: true, endsOn: null });
   });
+
+  it('shows a photo change request next to the current photo and approves it', async () => {
+    let list = [{ id: 'c1', userId: 'u1', fullName: 'Kasun Perera', referenceNumber: 'ES-ABCD1234', requestedAt: '2026-12-01T05:00:00Z' }];
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/photo-changes': () => list,
+      'POST /api/admin/photo-changes/c1/decision': () => { list = []; return { id: 'c1', status: 'approved' }; },
+    });  // the pictures themselves are not mocked: the captions still show
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Photo changes' }));
+    expect(await screen.findByText('Kasun Perera')).toBeInTheDocument();
+    expect(await screen.findByText('Current photo')).toBeInTheDocument();
+    expect(await screen.findByText('New photo')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve new photo' }));
+    expect(await screen.findByText('No photo changes waiting.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/admin/photo-changes/c1/decision' && c.body.decision === 'approved')).toBe(true);
+  });
 });

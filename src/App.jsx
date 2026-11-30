@@ -7,6 +7,7 @@ import Institutions from './pages/Institutions.jsx';
 import StaffPage from './pages/Staff.jsx';
 import Audit from './pages/Audit.jsx';
 import Announcements from './pages/Announcements.jsx';
+import PhotoChanges from './pages/PhotoChanges.jsx';
 import Catalog from './pages/Catalog.jsx';
 import Changes from './pages/Changes.jsx';
 import Employees from './pages/Employees.jsx';
@@ -18,8 +19,8 @@ import Reports from './pages/Reports.jsx';
 import { Icon, Avatar } from './ui.jsx';
 
 const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', tickets: 'apps', reports: 'overview', apps: 'apps', institutions: 'building', staff: 'staff',
-  catalog: 'catalog', announcements: 'announcements', audit: 'audit', account: 'account', changes: 'changes', employees: 'employees', none: 'account' };
-const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', employees: 'People', staff: 'People',
+  catalog: 'catalog', announcements: 'announcements', photos: 'identity', audit: 'audit', account: 'account', changes: 'changes', employees: 'employees', none: 'account' };
+const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', photos: 'Work', employees: 'People', staff: 'People',
   tickets: 'People', reports: 'Setup', institutions: 'Setup', catalog: 'Setup', announcements: 'Setup', audit: 'Setup', account: 'Me' };
 
 const portalFromHash = () => (window.location.hash === '#/institution' ? 'institution' : 'admin');
@@ -30,7 +31,7 @@ const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution o
 function tabsFor(role) {
   if (role === 'admin') {
     return [['overview', 'Overview', Overview], ['queue', 'Identity checks', Queue], ['apps', 'Season applications', Applications],
-      ['passengers', 'Passengers', Passengers], ['tickets', 'Tickets & payments', Tickets], ['reports', 'Reports', Reports], ['staff', 'Staff accounts', StaffPage],
+      ['passengers', 'Passengers', Passengers], ['photos', 'Photo changes', PhotoChanges], ['tickets', 'Tickets & payments', Tickets], ['reports', 'Reports', Reports], ['staff', 'Staff accounts', StaffPage],
       ['institutions', 'Institutions', Institutions], ['catalog', 'Stations & fares', Catalog], ['announcements', 'Announcements', Announcements], ['audit', 'Audit log', Audit],
       ['account', 'My account', Account]];
   }

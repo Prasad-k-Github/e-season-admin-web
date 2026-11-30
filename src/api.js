@@ -87,6 +87,9 @@ export const api = {
     return json(`/admin/fares${qs ? `?${qs}` : ''}`);
   },
   importInstitutions: (csv) => post('/admin/institutions/import', { csv }),
+  photoChanges: () => json('/admin/photo-changes'),
+  photoChangeBlobUrl: async (id) => URL.createObjectURL(await (await raw(`/admin/photo-changes/${id}/image`)).blob()),
+  photoChangeDecision: (id, decision, reason) => post(`/admin/photo-changes/${id}/decision`, { decision, reason }),
   announcements: () => json('/admin/announcements'),
   createAnnouncement: (b) => post('/admin/announcements', b),
   updateAnnouncement: (id, b) => put(`/admin/announcements/${id}`, b),
