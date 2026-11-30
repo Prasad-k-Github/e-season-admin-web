@@ -56,3 +56,9 @@ th,td { text-align:left; padding:.55rem .8rem; border-bottom:1px solid var(--lin
 .link { background:none; border:0; padding:0; color:var(--brand); text-decoration:underline; font-weight:600; }
 .switch { text-align:center; margin:1rem 0 0; }
 td small { color:var(--muted); } dd s { color:var(--muted); }
+
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.8rem; }
+.tile { display:flex; flex-direction:column; gap:.2rem; text-align:left; background:#fff; border:0; border-radius:18px; padding:1rem 1.2rem; box-shadow:0 6px 20px rgba(155,89,182,.08); }
+.tile strong { font-size:1.9rem; color:var(--brand); } .tile span { color:var(--muted); font-size:.9rem; }
+.tile.click:hover { box-shadow:inset 0 -3px 0 var(--gold),0 6px 20px rgba(155,89,182,.14); }
+.tile:disabled { cursor:default; opacity:1; }

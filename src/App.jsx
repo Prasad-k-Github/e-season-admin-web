@@ -10,12 +10,15 @@ import Catalog from './pages/Catalog.jsx';
 import Changes from './pages/Changes.jsx';
 import Employees from './pages/Employees.jsx';
 import Account from './pages/Account.jsx';
+import Overview from './pages/Overview.jsx';
+import Passengers from './pages/Passengers.jsx';
 
 const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 
 function tabsFor(role) {
   if (role === 'admin') {
-    return [['queue', 'Identity checks', Queue], ['apps', 'Season applications', Applications],
+    return [['overview', 'Overview', Overview], ['queue', 'Identity checks', Queue], ['passengers', 'Passengers', Passengers],
+      ['apps', 'Season applications', Applications],
       ['institutions', 'Institutions', Institutions], ['staff', 'Staff accounts', StaffPage],
       ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit], ['account', 'My account', Account]];
   }
@@ -59,7 +62,7 @@ export default function App() {
           <button className="ghost" onClick={() => { session.clear(); setUser(null); }}>Sign out</button>
         </div>
       </header>
-      <main><Page role={role} onRenamed={() => setUser(session.get())} /></main>
+      <main><Page role={role} goTo={setTab} onRenamed={() => setUser(session.get())} /></main>
     </div>
   );
 }

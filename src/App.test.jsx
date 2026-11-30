@@ -1,0 +1,230 @@
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect } from 'vitest';
+import App from './App.jsx';
+import { mockApi, fail, signIn } from './test/helpers.js';
+
+const OVERVIEW = {
+  identityChecks: 3, officerRegistrations: 1, waitingForOfficer: 2, employmentChanges: 4, passengers: 20,
+  verifiedPassengers: 12, rejectedPassengers: 1, applicationsAwaitingPayment: 5, activeTickets: 7, staffAccounts: 6,
+};
+
+describe('login and officer registration', () => {
+  it('signs in and shows the admin tabs', async () => {
+    mockApi({
+      'POST /api/auth/staff/login': (b) => (b.password === 'right-pass'
+        ? { token: 't', staff: { id: 'a', fullName: 'Demo Admin', role: 'admin' } }
+        : fail(401, 'unauthorized', 'Incorrect e-mail or password')),
+      'GET /api/admin/overview': () => OVERVIEW,
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('E-mail'), 'admin@eseason.test');
+    await user.type(screen.getByLabelText('Password'), 'bad-pass');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Incorrect e-mail or password')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Password'));
+    await user.type(screen.getByLabelText('Password'), 'right-pass');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Demo Admin')).toBeInTheDocument();
+    for (const t of ['Overview', 'Identity checks', 'Passengers', 'Season applications', 'Institutions', 'Staff accounts', 'Stations & fares', 'Audit log', 'My account']) {
+      expect(screen.getByRole('button', { name: t })).toBeInTheDocument();
+    }
+  });
+
+  it('shows the pending-approval message returned by the server', async () => {
+    mockApi({ 'POST /api/auth/staff/login': () => fail(403, 'pending_approval', 'Your registration is waiting for an administrator to approve it') });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('E-mail'), 'k@t.test');
+    await user.type(screen.getByLabelText('Password'), 'Password#123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/waiting for an administrator/)).toBeInTheDocument();
+  });
+
+  it('registers an officer and tells them to wait for an admin', async () => {
+    const calls = mockApi({
+      'GET /api/institutions': () => [{ id: 'i1', name: 'Ministry of Education' }],
+      'POST /api/auth/staff/register-officer': () => ({ status: 'pending_approval' }),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Register here' }));
+    await screen.findByRole('option', { name: 'Ministry of Education' });
+    await user.type(screen.getByLabelText('Full name'), 'Kamala Fernando');
+    await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
+    await user.selectOptions(screen.getByLabelText('Institution'), 'i1');
+    await user.type(screen.getByLabelText(/^Password/), 'Password#123');
+    await user.type(screen.getByLabelText('Confirm password'), 'Different#123');
+    await user.click(screen.getByRole('button', { name: 'Register' }));
+    expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key.includes('register-officer'))).toBe(false);
+
+    await user.clear(screen.getByLabelText('Confirm password'));
+    await user.type(screen.getByLabelText('Confirm password'), 'Password#123');
+    await user.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByText('Registration sent')).toBeInTheDocument();
+    const sent = calls.find((c) => c.key.includes('register-officer')).body;
+    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1' });
+  });
+});
+
+describe('admin pages', () => {
+  it('overview shows the counts and jumps to a tab', async () => {
+    mockApi({ 'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/passengers': () => [] });
+    signIn('admin', 'Demo Admin');
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText('Identity checks waiting')).toBeInTheDocument();
+    expect(screen.getByText('20')).toBeInTheDocument();
+    await user.click(screen.getByText('Passengers', { selector: 'span' }));
+    expect(await screen.findByText('No passengers found.')).toBeInTheDocument();
+  });
+
+  it('passenger search sends the text and status', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/passengers': (b, u) => (u.searchParams.get('q') === 'nimali'
+        ? [{ id: 'u1', fullName: 'Nimali Silva', passengerType: 'government', verificationStatus: 'verified', phone: '+94771234567', email: 'n@x.lk', nicLast4: '5678', institution: 'Ministry of Education', employmentStatus: 'removed', createdAt: '2026-01-02T00:00:00Z' }]
+        : []),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Passengers' }));
+    await user.type(await screen.findByPlaceholderText(/Name, phone/), 'nimali');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Nimali Silva')).toBeInTheDocument();
+    expect(screen.getByText('removed by institution')).toBeInTheDocument();
+    expect(calls.filter((c) => c.key === 'GET /api/admin/passengers').pop().search).toContain('q=nimali');
+  });
+
+  it('admin approves a self-registered officer and can disable an account', async () => {
+    const staff = [
+      { id: 'p1', fullName: 'Kamala Fernando', email: 'kamala@t.test', role: 'institution_officer', institution: 'Ministry of Education', institutionId: 'i1', isActive: false, approvalStatus: 'pending', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'o1', fullName: 'Old Officer', email: 'old@t.test', role: 'institution_officer', institution: 'Ministry of Health', institutionId: 'i2', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' },
+    ];
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/staff': () => staff,
+      'GET /api/admin/institutions': () => [{ id: 'i1', name: 'Ministry of Education' }],
+      'GET /api/stations': () => [],
+      'POST /api/admin/staff/p1/decision': () => ({ approvalStatus: 'approved' }),
+      'POST /api/admin/staff/o1/active': () => ({ isActive: false }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Staff accounts' }));
+    expect(await screen.findByText('Officer registrations waiting for approval')).toBeInTheDocument();
+    const card = screen.getByText('Kamala Fernando', { selector: 'strong' }).closest('.card');
+    await user.click(within(card).getByRole('button', { name: 'Review' }));
+    await user.click(screen.getByRole('button', { name: 'Approve officer' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /api/admin/staff/p1/decision').body).toEqual({ decision: 'approved' }));
+
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /api/admin/staff/o1/active').body).toEqual({ isActive: false }));
+  });
+
+  it('admin can reject an unpaid application only with a reason', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/applications': () => [
+        { id: 'a1', status: 'approved_awaiting_payment', holderName: 'Nimali Silva', passengerType: 'government', institution: 'Ministry of Education', fromStation: 'Colombo Fort', toStation: 'Galle', ticketClass: 'second', period: 'monthly', durationMonths: 1, startDate: '2026-12-01', fareLkr: 500, createdAt: '2026-11-01' },
+        { id: 'a2', status: 'paid', holderName: 'Kasun', passengerType: 'private', institution: null, fromStation: 'Colombo Fort', toStation: 'Kandy', ticketClass: 'third', period: 'weekly', durationMonths: null, startDate: '2026-12-01', fareLkr: 300, createdAt: '2026-11-01' },
+      ],
+      'POST /api/admin/applications/a1/reject': () => ({ status: 'rejected' }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Season applications' }));
+    expect(await screen.findByText('Nimali Silva')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Reject' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm rejection' });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason/), 'Duplicate request');
+    await user.click(confirm);
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /api/admin/applications/a1/reject').body).toEqual({ reason: 'Duplicate request' }));
+  });
+});
+
+describe('officer pages', () => {
+  it('officers get their four tabs and no admin tabs', async () => {
+    mockApi({ 'GET /api/staff/users/pending': () => [] });
+    signIn('institution_officer', 'Edu Officer');
+    render(<App />);
+    for (const t of ['New employees', 'Profile changes', 'Employees', 'My account']) {
+      expect(await screen.findByRole('button', { name: t })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'Institutions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Season applications' })).toBeNull();
+  });
+
+  it('officer decides a profile change', async () => {
+    const calls = mockApi({
+      'GET /api/staff/users/pending': () => [],
+      'GET /api/staff/employment-changes': () => [
+        { id: 'c1', kind: 'transfer', status: 'pending', fullName: 'Nimali Silva', nicLast4: '5678', phone: '+94771234567', fromInstitution: 'Ministry of Education', toInstitution: 'Ministry of Health', newDesignation: 'Nurse Trainer', newEmployeeNo: null, currentDesignation: 'Teacher', currentEmployeeNo: 'E-1', requestedAt: '2026-11-01T00:00:00Z' },
+      ],
+      'POST /api/staff/employment-changes/c1/decision': () => ({ status: 'approved' }),
+    });
+    signIn('institution_officer');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Profile changes' }));
+    expect(await screen.findByText('Moving to your institution')).toBeInTheDocument();
+    expect(screen.getByText('Ministry of Education')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(calls.find((c) => c.key.endsWith('/c1/decision')).body.decision).toBe('approved'));
+  });
+
+  it('officer removes an employee only with a reason', async () => {
+    const calls = mockApi({
+      'GET /api/staff/users/pending': () => [],
+      'GET /api/staff/employees': () => [
+        { id: 'u1', fullName: 'Nimali Silva', nicLast4: '5678', phone: '+94771234567', employeeNo: 'E-1', designation: 'Teacher', confirmedAt: '2026-01-01T00:00:00Z', employmentStatus: 'active' },
+      ],
+      'POST /api/staff/employees/u1/remove': () => ({ employmentStatus: 'removed' }),
+    });
+    signIn('institution_officer');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Employees' }));
+    expect(await screen.findByText('Nimali Silva')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm removal' });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason for removing/), 'Resigned in March');
+    await user.click(confirm);
+    await waitFor(() => expect(calls.find((c) => c.key.endsWith('/u1/remove')).body).toEqual({ reason: 'Resigned in March' }));
+  });
+
+  it('my account: password change needs the current password and updates the name in the header', async () => {
+    const me = { id: 's1', fullName: 'Edu Officer', email: 'edu@t.test', role: 'institution_officer', institution: { id: 'i1', name: 'Ministry of Education' } };
+    const calls = mockApi({
+      'GET /api/staff/users/pending': () => [],
+      'GET /api/staff/me': () => me,
+      'PATCH /api/staff/me': (b) => ({ ...me, fullName: b.fullName || me.fullName }),
+    });
+    signIn('institution_officer', 'Edu Officer');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'My account' }));
+    expect(await screen.findByText('Ministry of Education')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('New password (8+ characters)'), 'Another#12345');
+    await user.type(screen.getByLabelText('Confirm new password'), 'Another#12345');
+    await user.type(screen.getByLabelText(/Current password/), 'Staff#12345');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PATCH /api/staff/me').body).toEqual({ newPassword: 'Another#12345', currentPassword: 'Staff#12345' }));
+
+    await user.type(screen.getByLabelText('New full name'), 'Education Lead');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Education Lead', { selector: 'strong' })).toBeInTheDocument();
+  });
+});

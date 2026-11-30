@@ -79,9 +79,15 @@ export default function StaffPage() {
       {msg && <div className="ok">{msg}</div>}
       {(err || staff.error) && <div className="error">{err || staff.error}</div>}
       <table>
-        <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Status</th></tr></thead>
+        <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Status</th><th /></tr></thead>
         <tbody>{(staff.data || []).map((s) => (
-          <tr key={s.id}><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td></tr>
+          <tr key={s.id}><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td>
+            <td>{s.approvalStatus === 'approved' && (
+              <button className={s.isActive ? 'danger-outline' : 'ghost'} onClick={async () => {
+                setErr('');
+                try { await api.setStaffActive(s.id, !s.isActive); staff.reload(); } catch (x) { setErr(x.message); }
+              }}>{s.isActive ? 'Disable' : 'Enable'}</button>
+            )}</td></tr>
         ))}</tbody>
       </table>
     </section>
