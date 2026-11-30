@@ -6,6 +6,17 @@ const COPY = {
   institution: ['Confirm your institution\'s employees.', 'Approve new employees and job changes, and keep your staff list up to date.'],
 };
 
+/** Login | Sign Up switch, same idea as the passenger app. Only the institution page has sign-up. */
+function Tabs({ tab, onChange }) {
+  return (
+    <div className="auth-tabs" role="tablist" aria-label="Sign in or sign up">
+      {[['login', 'Login'], ['signup', 'Sign Up']].map(([k, label]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
 function AuthShell({ children, portal = 'admin' }) {
   return (
     <div className="auth">
@@ -14,7 +25,7 @@ function AuthShell({ children, portal = 'admin' }) {
         <h1>{COPY[portal][0]}</h1>
         <p>{COPY[portal][1]}</p>
       </div>
-      <div className="auth-panel">{children}</div>
+      <div className="auth-panel"><div className="auth-stack">{children}</div></div>
     </div>
   );
 }
@@ -140,7 +151,7 @@ export default function Login({ onLogin, portal = 'admin', onSwitch }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [tab, setTab] = useState('login');
   const [forgot, setForgot] = useState(false);
 
   async function submit(e) {
@@ -158,11 +169,14 @@ export default function Login({ onLogin, portal = 'admin', onSwitch }) {
   }
 
   if (forgot) return <AuthShell portal={portal}><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
-  if (registering) return <AuthShell portal={portal}><RegisterOfficer onBack={() => setRegistering(false)} /></AuthShell>;
+  if (tab === 'signup' && portal === 'institution') {
+    return <AuthShell portal={portal}><Tabs tab={tab} onChange={setTab} /><RegisterOfficer onBack={() => setTab('login')} /></AuthShell>;
+  }
 
   const isAdmin = portal === 'admin';
   return (
     <AuthShell portal={portal}>
+      {!isAdmin && <Tabs tab={tab} onChange={setTab} />}
       <form className="auth-card" onSubmit={submit}>
         <h1>{isAdmin ? 'Administrator sign-in' : 'Institution sign-in'}</h1>
         <p className="muted">{isAdmin ? 'For E-Season administrators.' : 'For officers of a government institution.'}</p>
@@ -171,7 +185,6 @@ export default function Login({ onLogin, portal = 'admin', onSwitch }) {
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="muted switch"><button type="button" className="link" onClick={() => setForgot(true)}>Forgot password?</button></p>
-        {!isAdmin && <p className="muted switch">Institution officer without an account? <button type="button" className="link" onClick={() => setRegistering(true)}>Register here</button></p>}
         <p className="muted switch">{isAdmin ? 'Institution officer?' : 'Administrator?'} <button type="button" className="link" onClick={() => onSwitch(isAdmin ? 'institution' : 'admin')}>{isAdmin ? 'Go to institution sign-in' : 'Go to administrator sign-in'}</button></p>
       </form>
     </AuthShell>

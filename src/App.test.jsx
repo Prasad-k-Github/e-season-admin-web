@@ -56,7 +56,7 @@ describe('login and officer registration', () => {
     });
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Register here' }));
+    await user.click(screen.getByRole('tab', { name: 'Sign Up' }));
     await screen.findByRole('option', { name: 'Ministry of Education' });
     await user.type(screen.getByLabelText('Full name'), 'Kamala Fernando');
     await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
@@ -353,7 +353,7 @@ describe('separate sign-in pages', () => {
     render(<App />);
     await user.click(screen.getByRole('button', { name: /Institution officer/ }));
     expect(await screen.findByRole('heading', { name: 'Institution sign-in' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Register here' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Sign Up' })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('E-mail'), 'admin@t.test');
     await user.type(screen.getByLabelText('Password'), 'Password#123');
@@ -362,7 +362,7 @@ describe('separate sign-in pages', () => {
 
     await user.click(screen.getByRole('button', { name: 'Go to administrator sign-in' }));
     expect(await screen.findByRole('heading', { name: 'Administrator sign-in' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Register here' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Sign Up' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('E-mail'), 'officer@t.test');
     await user.type(screen.getByLabelText('Password'), 'Password#123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
