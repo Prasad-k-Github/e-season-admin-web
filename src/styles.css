@@ -204,3 +204,4 @@ button.stat:hover:not(:disabled) { border-color:var(--amethyst); box-shadow:0 1p
 .auth-tabs button:hover:not(:disabled) { background:#f6f2fb; border:0; }
 .auth-tabs button.on { background:var(--ink); color:#fff; box-shadow:0 4px 12px -6px rgba(26,5,51,.7); }
 .auth-tabs button.on, .auth-tabs button.on:hover:not(:disabled) { background:var(--ink); color:#fff; border:0; }
+.idcard { display:block; max-width:360px; max-height:240px; object-fit:contain; border:1px solid var(--line); border-radius:12px; background:#efecf5; margin-bottom:.8rem; }

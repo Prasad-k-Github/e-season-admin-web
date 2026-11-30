@@ -3,6 +3,18 @@ import { api } from '../api.js';
 import useLoad from './useLoad.js';
 import DecisionBox from './DecisionBox.jsx';
 
+function IdCard({ staffId }) {
+  const [url, setUrl] = useState('');
+  const [err, setErr] = useState('');
+  if (url) return <a href={url} target="_blank" rel="noreferrer"><img className="idcard" src={url} alt="Institutional ID card" /></a>;
+  return (
+    <div>
+      <button className="ghost" onClick={async () => { setErr(''); try { setUrl(await api.idCardUrl(staffId)); } catch (x) { setErr(x.message); } }}>Show ID card</button>
+      {err && <small className="bad-text">{err}</small>}
+    </div>
+  );
+}
+
 const empty = { fullName: '', email: '', password: '', role: 'institution_officer', institutionId: '', stationId: '' };
 
 export default function StaffPage() {
@@ -41,6 +53,12 @@ export default function StaffPage() {
                 <div><strong>{p.fullName}</strong><small>{p.email}</small></div>
                 <div className="right"><strong>{p.institution || instName(p.institutionId)}</strong><small>{new Date(p.createdAt).toLocaleString()}</small></div>
               </div>
+              <dl>
+                <dt>Job title</dt><dd>{p.designation || '–'}</dd>
+                <dt>ID number</dt><dd>{p.employeeNo || '–'}</dd>
+                <dt>Phone</dt><dd>{p.phone || '–'}</dd>
+              </dl>
+              {p.hasIdCard && <IdCard staffId={p.id} />}
               {open === p.id ? (
                 <DecisionBox approveLabel="Approve officer" onDecide={async (d, r) => { await api.officerDecision(p.id, d, r); setOpen(null); staff.reload(); }} />
               ) : <button className="ghost" onClick={() => setOpen(p.id)}>Review</button>}

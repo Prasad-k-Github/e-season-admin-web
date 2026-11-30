@@ -32,7 +32,8 @@ function AuthShell({ children, portal = 'admin' }) {
 
 function RegisterOfficer({ onBack }) {
   const [institutions, setInstitutions] = useState([]);
-  const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '', code: '' });
+  const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '', code: '', designation: '', employeeNo: '', phone: '' });
+  const [idCard, setIdCard] = useState(null);
   const [step, setStep] = useState('details'); // details -> code -> done
   const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
@@ -45,6 +46,7 @@ function RegisterOfficer({ onBack }) {
     e.preventDefault();
     setError('');
     if (f.password !== f.confirm) return setError('The two passwords are not the same.');
+    if (!idCard) return setError('Upload a photo of your institutional ID card.');
     setBusy(true);
     try { const r = await api.officerEmailCode(f.email.trim()); setDevCode(r.devCode || ''); setStep('code'); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -54,7 +56,11 @@ function RegisterOfficer({ onBack }) {
     e.preventDefault();
     setError(''); setBusy(true);
     try {
-      await api.registerOfficer({ fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, institutionId: f.institutionId, code: f.code.trim() });
+      const form = new FormData();
+      for (const [k, v] of Object.entries({ fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, institutionId: f.institutionId,
+        designation: f.designation.trim(), employeeNo: f.employeeNo.trim(), phone: f.phone.trim(), code: f.code.trim() })) form.append(k, v);
+      form.append('idCard', idCard);
+      await api.registerOfficer(form);
       setStep('done');
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -87,7 +93,7 @@ function RegisterOfficer({ onBack }) {
   return (
     <form className="auth-card" onSubmit={sendCode}>
       <h1>Officer <span>registration</span></h1>
-      <p className="muted">For officers of an institution. We verify your e-mail first, then an administrator approves the account.</p>
+      <p className="muted">For officers of an institution. We verify your e-mail first, then an administrator checks your ID card and approves the account.</p>
       <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} autoFocus /></label>
       <label>E-mail<input type="email" value={f.email} onChange={set('email')} required /></label>
       <label>Institution
@@ -95,6 +101,13 @@ function RegisterOfficer({ onBack }) {
           <option value="">Select…</option>
           {institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select>
+      </label>
+      <label>Job title<input value={f.designation} onChange={set('designation')} required minLength={2} placeholder="e.g. Establishment Officer" /></label>
+      <label>Institutional ID number<input value={f.employeeNo} onChange={set('employeeNo')} required /></label>
+      <label>Mobile number<input type="tel" value={f.phone} onChange={set('phone')} required placeholder="07XXXXXXXX" /></label>
+      <label>Photo of your institutional ID card
+        <input type="file" accept="image/jpeg,image/png" onChange={(e) => setIdCard(e.target.files?.[0] || null)} />
+        <small>JPEG or PNG. Only administrators see it, and it is deleted once your registration is decided.</small>
       </label>
       <label>Password (8+ characters)<input type="password" value={f.password} onChange={set('password')} required minLength={8} /></label>
       <label>Confirm password<input type="password" value={f.confirm} onChange={set('confirm')} required minLength={8} /></label>

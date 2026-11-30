@@ -6,7 +6,10 @@ export function mockApi(routes) {
   globalThis.fetch = vi.fn(async (url, opts = {}) => {
     const u = new URL(url);
     const key = `${opts.method || 'GET'} ${u.pathname}`;
-    const body = opts.body ? JSON.parse(opts.body) : undefined;
+    const body = !opts.body ? undefined
+      : (typeof FormData !== 'undefined' && opts.body instanceof FormData)
+        ? Object.fromEntries([...opts.body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : `file:${v.name}`]))
+        : JSON.parse(opts.body);
     calls.push({ key, body, search: u.search });
     const handler = routes[key];
     if (!handler) return new Response(JSON.stringify({ error: { code: 'not_found', message: `no mock for ${key}` } }), { status: 404 });

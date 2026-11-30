@@ -62,6 +62,10 @@ describe('login and officer registration', () => {
     await user.type(screen.getByLabelText('Full name'), 'Kamala Fernando');
     await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
     await user.selectOptions(screen.getByLabelText('Institution'), 'i1');
+    await user.type(screen.getByLabelText('Job title'), 'Establishment Officer');
+    await user.type(screen.getByLabelText('Institutional ID number'), 'EDU-7001');
+    await user.type(screen.getByLabelText('Mobile number'), '0771230001');
+    await user.upload(screen.getByLabelText(/Photo of your institutional ID card/), new File(['x'], 'id.jpg', { type: 'image/jpeg' }));
     await user.type(screen.getByLabelText(/^Password/), 'Password#123');
     await user.type(screen.getByLabelText('Confirm password'), 'Different#123');
     await user.click(screen.getByRole('button', { name: 'Send verification code' }));
@@ -79,7 +83,8 @@ describe('login and officer registration', () => {
     await user.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByText('Registration sent')).toBeInTheDocument();
     const sent = calls.find((c) => c.key === 'POST /api/auth/staff/register-officer').body;
-    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1', code: '123456' });
+    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1', designation: 'Establishment Officer',
+      employeeNo: 'EDU-7001', phone: '0771230001', code: '123456', idCard: 'file:id.jpg' });
   });
 });
 
@@ -115,7 +120,7 @@ describe('admin pages', () => {
 
   it('admin approves a self-registered officer and can disable an account', async () => {
     const staff = [
-      { id: 'p1', fullName: 'Kamala Fernando', email: 'kamala@t.test', role: 'institution_officer', institution: 'Ministry of Education', institutionId: 'i1', isActive: false, approvalStatus: 'pending', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'p1', fullName: 'Kamala Fernando', email: 'kamala@t.test', role: 'institution_officer', institution: 'Ministry of Education', institutionId: 'i1', isActive: false, approvalStatus: 'pending', designation: 'Establishment Officer', employeeNo: 'EDU-7001', phone: '+94771230001', hasIdCard: true, createdAt: '2026-01-01T00:00:00Z' },
       { id: 'o1', fullName: 'Old Officer', email: 'old@t.test', role: 'institution_officer', institution: 'Ministry of Health', institutionId: 'i2', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' },
     ];
     const calls = mockApi({
@@ -131,6 +136,9 @@ describe('admin pages', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Staff accounts' }));
     expect(await screen.findByText('Officer registrations waiting for approval')).toBeInTheDocument();
+    expect(screen.getByText('Establishment Officer')).toBeInTheDocument();
+    expect(screen.getByText('EDU-7001')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show ID card' })).toBeInTheDocument();
     const card = screen.getByText('Kamala Fernando', { selector: 'strong' }).closest('.card');
     await user.click(within(card).getByRole('button', { name: 'Review' }));
     await user.click(screen.getByRole('button', { name: 'Approve officer' }));

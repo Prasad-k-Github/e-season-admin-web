@@ -21,7 +21,8 @@ async function toError(res) {
 
 async function raw(path, opts = {}) {
   const s = session.get();
-  const headers = { ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(s ? { Authorization: `Bearer ${s.token}` } : {}) };
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // the browser sets the multipart header itself
+  const headers = { ...(opts.body && !isForm ? { 'Content-Type': 'application/json' } : {}), ...(s ? { Authorization: `Bearer ${s.token}` } : {}) };
   let res;
   try {
     res = await fetch(`${BASE}/api${path}`, { ...opts, headers });
@@ -46,7 +47,8 @@ export const api = {
   verificationDecision: (id, decision, reason) => post(`/staff/users/${id}/verification-decision`, { decision, reason }),
   publicInstitutions: () => json('/institutions'),
   officerEmailCode: (email) => post('/auth/staff/register-officer/email-code', { email }),
-  registerOfficer: (d) => post('/auth/staff/register-officer', d),
+  registerOfficer: (form) => json('/auth/staff/register-officer', { method: 'POST', body: form }),
+  idCardUrl: async (staffId) => URL.createObjectURL(await (await raw(`/admin/staff/${staffId}/id-card`)).blob()),
   forgotPassword: (email) => post('/auth/staff/password/forgot', { email }),
   resetPassword: (email, code, newPassword) => post('/auth/staff/password/reset', { email, code, newPassword }),
   setStaffPassword: (id, newPassword) => post(`/admin/staff/${id}/password`, { newPassword }),
