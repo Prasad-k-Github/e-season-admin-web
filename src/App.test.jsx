@@ -538,4 +538,24 @@ describe('admin tools', () => {
     expect(await screen.findByText(/2 added/)).toBeInTheDocument();
     expect(calls.some((c) => c.key === 'POST /api/admin/institutions/import' && c.body.csv.includes('Department of Testing'))).toBe(true);
   });
+
+  it('fills in the application window dates from the chosen month', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/fares': () => ({ total: 0, limit: 30, offset: 0, items: [], categories: { ticketClass: {}, period: {}, passengerType: {} } }),
+      'GET /api/admin/application-windows': () => [],
+      'POST /api/admin/application-windows': () => ({ id: 'w1' }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Stations & fares' }));
+    await user.click(await screen.findByRole('tab', { name: 'Application windows' }));
+    const month = await screen.findByLabelText('Month');
+    await user.type(month, '2027-01');
+    expect(screen.getByLabelText('Opens on')).toHaveValue('2026-12-25');
+    expect(screen.getByLabelText('Closes on')).toHaveValue('2027-01-05');
+    await user.click(screen.getByRole('button', { name: 'Add window' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/application-windows' && c.body.monthFor === '2027-01' && c.body.opensOn === '2026-12-25')).toBe(true));
+  });
 });

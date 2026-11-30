@@ -235,33 +235,44 @@ function Fares({ stations }) {
   );
 }
 
+/** A month's season tickets can be bought from the 25th of the month before until the 5th of that month. */
+export function windowFor(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(month || '');
+  if (!m) return { opensOn: '', closesOn: '' };
+  const y = Number(m[1]); const mo = Number(m[2]);
+  const pad = (n) => String(n).padStart(2, '0');
+  const prev = mo === 1 ? `${y - 1}-12` : `${y}-${pad(mo - 1)}`;
+  return { opensOn: `${prev}-25`, closesOn: `${y}-${pad(mo)}-05` };
+}
+
 function Windows() {
   const { data, error, reload } = useLoad(api.windows);
-  const [f, setF] = useState({ monthFor: '', opensOn: '', closesOn: '' });
+  const [month, setMonth] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const dates = windowFor(month);
 
   async function add(e) {
     e.preventDefault(); setErr(''); setMsg('');
-    try { await api.createWindow(f); setMsg('Window added.'); setF({ monthFor: '', opensOn: '', closesOn: '' }); reload(); }
+    try { await api.createWindow({ monthFor: month, ...dates }); setMsg(`Window added for ${month}.`); setMonth(''); reload(); }
     catch (x) { setErr(x.message); }
   }
 
   return (
     <div className="card">
       <h2>Application windows</h2>
-      <p className="muted">Passengers can apply for a month only while its window is open (when the server has ENFORCE_APPLICATION_WINDOWS=true). "Month" is the first day of the ticket month.</p>
+      <p className="muted">A month's season tickets can be bought only from the 25th of the month before until the 5th of that month. Choose the month and the dates fill in.
+        Passengers are held to these dates when the server has ENFORCE_APPLICATION_WINDOWS=true.</p>
       <form className="grid" onSubmit={add}>
-        <label>Ticket month (first day)<input type="date" value={f.monthFor} onChange={set('monthFor')} required /></label>
-        <label>Opens on<input type="date" value={f.opensOn} onChange={set('opensOn')} required /></label>
-        <label>Closes on<input type="date" value={f.closesOn} onChange={set('closesOn')} required /></label>
-        <div className="full"><button className="primary">Add window</button></div>
+        <label>Month<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} required /></label>
+        <label>Opens on<input type="date" value={dates.opensOn} readOnly tabIndex={-1} /></label>
+        <label>Closes on<input type="date" value={dates.closesOn} readOnly tabIndex={-1} /></label>
+        <div className="full"><button className="primary" disabled={!month}>Add window</button></div>
       </form>
       {msg && <div className="ok">{msg}</div>}{(err || error) && <div className="error">{err || error}</div>}
       <table>
-        <thead><tr><th>Month</th><th>Opens</th><th>Closes</th></tr></thead>
-        <tbody>{(data || []).map((w) => (<tr key={w.id}><td>{dateOnly(w.monthFor)}</td><td>{dateOnly(w.opensOn)}</td><td>{dateOnly(w.closesOn)}</td></tr>))}</tbody>
+        <thead><tr><th>Month</th><th>Opens on</th><th>Closes on</th></tr></thead>
+        <tbody>{(data || []).map((w) => (<tr key={w.id}><td>{dateOnly(w.monthFor).slice(0, 7)}</td><td>{dateOnly(w.opensOn)}</td><td>{dateOnly(w.closesOn)}</td></tr>))}</tbody>
       </table>
     </div>
   );
