@@ -579,4 +579,27 @@ describe('admin tools', () => {
     expect(await screen.findByText(/1 added/)).toBeInTheDocument();
     expect(calls.some((c) => c.key === 'POST /api/admin/timetable/import' && c.body.csv.includes('Colombo Fort'))).toBe(true);
   });
+
+  it('publishes an announcement and lists existing ones', async () => {
+    let list = [{ id: 'a1', title: 'Coastal line delays', body: 'Trains are late.', pinned: true, startsOn: '2026-12-01', endsOn: null, state: 'live' }];
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/announcements': () => ({ items: list }),
+      'POST /api/admin/announcements': (b) => { list = [{ id: 'a2', ...b, startsOn: '2026-12-01', state: 'live' }, ...list]; return { id: 'a2' }; },
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Announcements' }));
+    expect(await screen.findByText('Coastal line delays')).toBeInTheDocument();
+    expect(screen.getByText('Showing now')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Title'), 'Poson special trains');
+    await user.type(screen.getByLabelText('Message'), 'Extra trains to Anuradhapura.');
+    await user.click(screen.getByLabelText('Pin to the top'));
+    await user.click(screen.getByRole('button', { name: 'Publish announcement' }));
+    expect(await screen.findByText('Announcement published.')).toBeInTheDocument();
+    expect(await screen.findByText('Poson special trains')).toBeInTheDocument();
+    const post = calls.find((c) => c.key === 'POST /api/admin/announcements');
+    expect(post.body).toMatchObject({ title: 'Poson special trains', pinned: true, endsOn: null });
+  });
 });

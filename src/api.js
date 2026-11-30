@@ -36,6 +36,8 @@ async function raw(path, opts = {}) {
 
 const json = async (path, opts) => (await raw(path, opts)).json();
 const post = (path, body) => json(path, { method: 'POST', body: JSON.stringify(body || {}) });
+const put = (path, body) => json(path, { method: 'PUT', body: JSON.stringify(body || {}) });
+const del = (path) => json(path, { method: 'DELETE' });
 const patch = (path, body) => json(path, { method: 'PATCH', body: JSON.stringify(body || {}) });
 
 export const api = {
@@ -85,6 +87,10 @@ export const api = {
     return json(`/admin/fares${qs ? `?${qs}` : ''}`);
   },
   importInstitutions: (csv) => post('/admin/institutions/import', { csv }),
+  announcements: () => json('/admin/announcements'),
+  createAnnouncement: (b) => post('/admin/announcements', b),
+  updateAnnouncement: (id, b) => put(`/admin/announcements/${id}`, b),
+  deleteAnnouncement: (id) => del(`/admin/announcements/${id}`),
   timetableSummary: () => json('/admin/timetable'),
   importTimetable: (csv) => post('/admin/timetable/import', { csv }),
   importFares: (csv) => post('/admin/fares/import', { csv }),
