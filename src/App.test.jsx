@@ -492,4 +492,33 @@ describe('admin tools', () => {
     await user.click(screen.getByRole('button', { name: 'Filter' }));
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/admin/audit' && c.search.includes('action=ticket'))).toBe(true));
   });
+
+  it('shows the employee photo and NIC to the institution officer, and the approval to the admin', async () => {
+    URL.createObjectURL = () => 'blob:test';
+    const detail = { id: 'u1', fullName: 'Kamala Silva', passengerType: 'government', phone: '+94712345678', nicLast4: '5678',
+      institution: 'Ministry of Education', submittedAt: '2026-11-01T00:00:00Z', institutionApprovedBy: 'Nimal Officer', institutionApprovedAt: '2026-11-02T00:00:00Z',
+      documents: [{ type: 'photo' }, { type: 'nic_front' }, { type: 'nic_back' }] };
+    const calls = mockApi({
+      'GET /api/staff/users/pending': () => [detail],
+      'GET /api/staff/users/u1': () => detail,
+      'GET /api/staff/users/u1/docs/photo': () => ({}), 'GET /api/staff/users/u1/docs/nic_front': () => ({}), 'GET /api/staff/users/u1/docs/nic_back': () => ({}),
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+    });
+    signIn('institution_officer');
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.click(await screen.findByText('Kamala Silva'));
+    expect(await screen.findByAltText('Passenger photo')).toBeInTheDocument();
+    expect(screen.getByAltText('NIC front')).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'GET /api/staff/users/u1/docs/nic_back')).toBe(true);
+    first.unmount();
+
+    sessionStorage.clear();
+    signIn('admin');
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Identity checks' }));
+    expect(await screen.findByText('Institution approved')).toBeInTheDocument();
+    await user.click(screen.getByText('Kamala Silva'));
+    expect(await screen.findByText(/by Nimal Officer/)).toBeInTheDocument();
+  });
 });

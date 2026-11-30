@@ -47,15 +47,17 @@ function Detail({ id, role, onDone }) {
         {u.employeeNo && (<><dt>Employee no.</dt><dd>{u.employeeNo}</dd></>)}
         {u.designation && (<><dt>Designation</dt><dd>{u.designation}</dd></>)}
         <dt>Submitted</dt><dd>{fmt(u.submittedAt)}</dd>
+        {u.institutionApprovedAt && (
+          <><dt>Institution approval</dt>
+            <dd><Badge tone="good">Approved</Badge> by {u.institutionApprovedBy || 'the institution'} on {fmt(u.institutionApprovedAt)}</dd></>
+        )}
       </dl>
       {role === 'admin' ? (
-        <>
-          <p className="hint">Compare the NIC images with the passenger photo and the name above. Approving deletes the NIC images.</p>
-          <div className="docs">{u.documents.map((d) => <Doc key={d.type} userId={id} type={d.type} />)}</div>
-        </>
+        <p className="hint">Compare the NIC images with the passenger photo and the name above. Approving deletes the NIC images.</p>
       ) : (
-        <p className="hint">Confirm this person is an employee of your institution. Identity documents are checked later by the administrator.</p>
+        <p className="hint">Check that the photo and NIC match the name, and that this person works at your institution. The administrator checks the identity afterwards.</p>
       )}
+      <div className="docs">{u.documents.map((d) => <Doc key={d.type} userId={id} type={d.type} />)}</div>
       <DecisionBox onDecide={decide} approveLabel={role === 'admin' ? 'Verify identity' : 'Confirm employee'} />
     </div>
   );
@@ -80,7 +82,7 @@ export default function Queue({ role }) {
           <button key={u.id} className={sel === u.id ? 'row-item on' : 'row-item'} onClick={() => setSel(u.id)}>
             <span className="row-top"><Avatar name={u.fullName} size={36} /><span className="row-who"><strong>{u.fullName}</strong>
               <small>{u.passengerType}{u.institution ? ` · ${u.institution}` : ''}</small></span></span>
-            <span className="row-bottom"><Badge tone="wait">Waiting</Badge><small>{ago(u.submittedAt)}</small></span>
+            <span className="row-bottom">{u.institutionApprovedAt ? <Badge tone="good">Institution approved</Badge> : <Badge tone="wait">Waiting</Badge>}<small>{ago(u.submittedAt)}</small></span>
           </button>
         ))}
       </section>
