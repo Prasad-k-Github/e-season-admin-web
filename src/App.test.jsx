@@ -339,7 +339,7 @@ describe('fares', () => {
     await user.click(screen.getByRole('button', { name: 'Stations & fares' }));
     expect(await screen.findByText('Colombo Fort → Galle')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Second/ }));
+    await user.selectOptions(screen.getByLabelText('Class'), 'second');
     await waitFor(() => expect(calls.some((c) => c.search?.includes('ticketClass=second'))).toBe(true));
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));

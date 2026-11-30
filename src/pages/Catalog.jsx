@@ -43,18 +43,16 @@ function Stations({ stations, reload }) {
 const PTYPES = { private: 'Private', government: 'Government', both: 'Both' };
 const PAGE = 25;
 
-/** One row of chips for a category. Clicking the active chip clears it. */
-function Chips({ label, options, counts, value, onChange }) {
+/** One filter column: a dropdown whose options show how many fares match. */
+function Column({ label, options, counts, value, onChange, allLabel }) {
   return (
-    <div className="chips" role="group" aria-label={label}>
-      <span className="chips-label">{label}</span>
-      {Object.entries(options).map(([k, v]) => (
-        <button type="button" key={k} className={`chip${value === k ? ' on' : ''}`} aria-pressed={value === k}
-          onClick={() => onChange(value === k ? '' : k)}>
-          {v} <span className="chip-n">{counts?.[k] ?? 0}</span>
-        </button>
-      ))}
-    </div>
+    <label className="fcol">
+      <span className="fcol-label">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{allLabel}</option>
+        {Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v} ({counts?.[k] ?? 0})</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -127,7 +125,7 @@ function ImportFares({ onDone }) {
 }
 
 function Fares({ stations }) {
-  const [filters, setFilters] = useState({ q: '', ticketClass: '', period: '', passengerType: '' });
+  const [filters, setFilters] = useState({ q: '', ticketClass: '', period: '', passengerType: '', sort: '' });
   const [page, setPage] = useState(0);
   const load = useCallback(() => api.fares({ ...filters, limit: PAGE, offset: page * PAGE }), [filters, page]);
   const { data, error, reload } = useLoad(load);
@@ -181,12 +179,21 @@ function Fares({ stations }) {
       {panel === 'import' && <div className="panel"><ImportFares onDone={reload} /></div>}
       {msg && <div className="ok">{msg}</div>}{(err || error) && <div className="error">{err || error}</div>}
 
-      <div className="filters">
-        <input placeholder="Search by station name…" value={filters.q} onChange={(e) => filter('q')(e.target.value)} />
-        <Chips label="Class" options={CLASSES} counts={cat.ticketClass} value={filters.ticketClass} onChange={filter('ticketClass')} />
-        <Chips label="Season" options={PERIODS} counts={cat.period} value={filters.period} onChange={filter('period')} />
-        <Chips label="For" options={PTYPES} counts={cat.passengerType} value={filters.passengerType} onChange={filter('passengerType')} />
-        {anyFilter && <button className="link" onClick={() => { setFilters({ q: '', ticketClass: '', period: '', passengerType: '' }); setPage(0); }}>Clear filters</button>}
+      <div className="filter-row">
+        <label className="fcol grow"><span className="fcol-label">Search</span>
+          <input placeholder="Station name…" value={filters.q} onChange={(e) => filter('q')(e.target.value)} />
+        </label>
+        <Column label="Class" allLabel="All classes" options={CLASSES} counts={cat.ticketClass} value={filters.ticketClass} onChange={filter('ticketClass')} />
+        <Column label="Season" allLabel="All seasons" options={PERIODS} counts={cat.period} value={filters.period} onChange={filter('period')} />
+        <Column label="For" allLabel="All passengers" options={PTYPES} counts={cat.passengerType} value={filters.passengerType} onChange={filter('passengerType')} />
+        <label className="fcol"><span className="fcol-label">Sort by</span>
+          <select value={filters.sort} onChange={(e) => filter('sort')(e.target.value)}>
+            <option value="">Route</option>
+            <option value="amount_asc">Amount: low to high</option>
+            <option value="amount_desc">Amount: high to low</option>
+          </select>
+        </label>
+        {anyFilter && <button className="link fclear" onClick={() => { setFilters({ q: '', ticketClass: '', period: '', passengerType: '', sort: '' }); setPage(0); }}>Clear</button>}
       </div>
 
       {data && items.length === 0 ? <Empty hint="Clear a filter, or add or import fares.">No fares match.</Empty> : (
