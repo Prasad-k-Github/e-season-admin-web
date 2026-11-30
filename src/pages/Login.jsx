@@ -30,31 +30,55 @@ function AuthShell({ children, portal = 'admin' }) {
   );
 }
 
+const STEPS = [['details', 'Your details'], ['email', 'Verify e-mail'], ['idcard', 'ID card'], ['password', 'Password']];
+
+function Stepper({ step }) {
+  const at = STEPS.findIndex(([k]) => k === step);
+  return (
+    <ol className="stepper" aria-label={`Step ${at + 1} of ${STEPS.length}`}>
+      {STEPS.map(([k, label], i) => (
+        <li key={k} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+          <span className="dot">{i < at ? '✓' : i + 1}</span><span className="lbl">{label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Officer sign-up in four short steps: details, e-mail check, ID card photo, password. */
 function RegisterOfficer({ onBack }) {
   const [institutions, setInstitutions] = useState([]);
-  const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '', code: '', designation: '', employeeNo: '', phone: '' });
+  const [f, setF] = useState({ fullName: '', institutionId: '', designation: '', employeeNo: '', phone: '', email: '', code: '', password: '', confirm: '' });
   const [idCard, setIdCard] = useState(null);
-  const [step, setStep] = useState('details'); // details -> code -> done
+  const [step, setStep] = useState('details'); // details -> email -> idcard -> password -> done
+  const [sent, setSent] = useState(false);
   const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const go = (next) => { setError(''); setStep(next); };
 
   useEffect(() => { api.publicInstitutions().then(setInstitutions).catch((e) => setError(e.message)); }, []);
 
-  async function sendCode(e) {
-    e.preventDefault();
-    setError('');
-    if (f.password !== f.confirm) return setError('The two passwords are not the same.');
-    if (!idCard) return setError('Upload a photo of your institutional ID card.');
-    setBusy(true);
-    try { const r = await api.officerEmailCode(f.email.trim()); setDevCode(r.devCode || ''); setStep('code'); }
+  async function sendCode() {
+    setError(''); setBusy(true);
+    try { const r = await api.officerEmailCode(f.email.trim()); setDevCode(r.devCode || ''); setSent(true); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-
+  async function verify(e) {
+    e.preventDefault(); setError(''); setBusy(true);
+    try { await api.officerVerifyEmail(f.email.trim(), f.code.trim()); go('idcard'); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  function pickCard(e) {
+    const file = e.target.files?.[0] || null;
+    if (file && !['image/jpeg', 'image/png'].includes(file.type)) { setIdCard(null); return setError('Choose a JPEG or PNG photo.'); }
+    setError(''); setIdCard(file);
+  }
   async function submit(e) {
-    e.preventDefault();
-    setError(''); setBusy(true);
+    e.preventDefault(); setError('');
+    if (f.password !== f.confirm) return setError('The two passwords are not the same.');
+    setBusy(true);
     try {
       const form = new FormData();
       for (const [k, v] of Object.entries({ fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, institutionId: f.institutionId,
@@ -69,33 +93,76 @@ function RegisterOfficer({ onBack }) {
     return (
       <div className="auth-card">
         <h1>Registration sent</h1>
-        <p className="muted">Your e-mail is verified. An administrator has to approve your account before you can sign in. Try signing in again later.</p>
+        <p className="muted">Your e-mail is verified. An administrator will check your ID card and approve your account before you can sign in. Try signing in again later.</p>
         <button className="primary" onClick={onBack}>Back to sign in</button>
       </div>
     );
   }
-  if (step === 'code') {
+
+  const errorBox = error && <div className="error">{error}</div>;
+
+  if (step === 'email') {
+    return (
+      <form className="auth-card" onSubmit={verify}>
+        <Stepper step={step} />
+        <h1>Verify your e-mail</h1>
+        <p className="muted">We send a 6-digit code to this address. It works for 10 minutes.</p>
+        <label>E-mail<input type="email" value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value, code: '' }); setSent(false); }} required autoFocus /></label>
+        <button type="button" className="ghost" disabled={busy || !f.email.includes('@')} onClick={sendCode}>{sent ? 'Send the code again' : 'Send verification code'}</button>
+        {sent && (
+          <>
+            {devCode && <div className="ok">Demo mode: your code is {devCode}</div>}
+            <label>Verification code<input inputMode="numeric" maxLength={6} value={f.code} onChange={set('code')} required /></label>
+          </>
+        )}
+        {errorBox}
+        <div className="row">
+          <button className="primary" disabled={busy || !sent}>{busy ? 'Checking…' : 'Verify and continue'}</button>
+          <button type="button" className="ghost" onClick={() => go('details')}>Back</button>
+        </div>
+      </form>
+    );
+  }
+  if (step === 'idcard') {
+    return (
+      <form className="auth-card" onSubmit={(e) => { e.preventDefault(); if (!idCard) return setError('Upload a photo of your institutional ID card.'); go('password'); }}>
+        <Stepper step={step} />
+        <h1>Your ID card</h1>
+        <p className="muted">Upload a clear photo of your institutional ID card. Only administrators see it, and it is deleted once your registration is decided.</p>
+        <label>Photo of your institutional ID card
+          <input type="file" accept="image/jpeg,image/png" onChange={pickCard} />
+        </label>
+        {idCard && <small className="file-ok">Selected: {idCard.name}</small>}
+        {errorBox}
+        <div className="row">
+          <button className="primary">Continue</button>
+          <button type="button" className="ghost" onClick={() => go('email')}>Back</button>
+        </div>
+      </form>
+    );
+  }
+  if (step === 'password') {
     return (
       <form className="auth-card" onSubmit={submit}>
-        <h1>Verify your <span>e-mail</span></h1>
-        <p className="muted">We sent a 6-digit code to {f.email}. It works for 10 minutes.</p>
-        {devCode && <div className="ok">Demo mode: your code is {devCode}</div>}
-        <label>Verification code<input inputMode="numeric" maxLength={6} value={f.code} onChange={set('code')} required autoFocus /></label>
-        {error && <div className="error">{error}</div>}
+        <Stepper step={step} />
+        <h1>Choose a password</h1>
+        <p className="muted">You will use it with {f.email} to sign in once an administrator approves your account.</p>
+        <label>Password (8+ characters)<input type="password" value={f.password} onChange={set('password')} required minLength={8} autoComplete="new-password" autoFocus /></label>
+        <label>Confirm password<input type="password" value={f.confirm} onChange={set('confirm')} required minLength={8} autoComplete="new-password" /></label>
+        {errorBox}
         <div className="row">
           <button className="primary" disabled={busy}>{busy ? 'Registering…' : 'Register'}</button>
-          <button type="button" className="ghost" onClick={() => { setStep('details'); setError(''); }}>Back</button>
+          <button type="button" className="ghost" onClick={() => go('idcard')}>Back</button>
         </div>
-        <p className="muted switch">Wrong address or no code? <button type="button" className="link" onClick={() => { setStep('details'); setError(''); }}>Change e-mail or send again</button></p>
       </form>
     );
   }
   return (
-    <form className="auth-card" onSubmit={sendCode}>
-      <h1>Officer <span>registration</span></h1>
-      <p className="muted">For officers of an institution. We verify your e-mail first, then an administrator checks your ID card and approves the account.</p>
+    <form className="auth-card" onSubmit={(e) => { e.preventDefault(); go('email'); }}>
+      <Stepper step={step} />
+      <h1>Officer registration</h1>
+      <p className="muted">For officers of an institution. An administrator approves new accounts.</p>
       <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} autoFocus /></label>
-      <label>E-mail<input type="email" value={f.email} onChange={set('email')} required /></label>
       <label>Institution
         <select value={f.institutionId} onChange={set('institutionId')} required>
           <option value="">Select…</option>
@@ -105,15 +172,9 @@ function RegisterOfficer({ onBack }) {
       <label>Job title<input value={f.designation} onChange={set('designation')} required minLength={2} placeholder="e.g. Establishment Officer" /></label>
       <label>Institutional ID number<input value={f.employeeNo} onChange={set('employeeNo')} required /></label>
       <label>Mobile number<input type="tel" value={f.phone} onChange={set('phone')} required placeholder="07XXXXXXXX" /></label>
-      <label>Photo of your institutional ID card
-        <input type="file" accept="image/jpeg,image/png" onChange={(e) => setIdCard(e.target.files?.[0] || null)} />
-        <small>JPEG or PNG. Only administrators see it, and it is deleted once your registration is decided.</small>
-      </label>
-      <label>Password (8+ characters)<input type="password" value={f.password} onChange={set('password')} required minLength={8} /></label>
-      <label>Confirm password<input type="password" value={f.confirm} onChange={set('confirm')} required minLength={8} /></label>
-      {error && <div className="error">{error}</div>}
+      {errorBox}
       <div className="row">
-        <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send verification code'}</button>
+        <button className="primary">Continue</button>
         <button type="button" className="ghost" onClick={onBack}>Back</button>
       </div>
     </form>

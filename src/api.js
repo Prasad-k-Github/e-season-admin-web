@@ -47,6 +47,7 @@ export const api = {
   verificationDecision: (id, decision, reason) => post(`/staff/users/${id}/verification-decision`, { decision, reason }),
   publicInstitutions: () => json('/institutions'),
   officerEmailCode: (email) => post('/auth/staff/register-officer/email-code', { email }),
+  officerVerifyEmail: (email, code) => post('/auth/staff/register-officer/email-verify', { email, code }),
   registerOfficer: (form) => json('/auth/staff/register-officer', { method: 'POST', body: form }),
   idCardUrl: async (staffId) => URL.createObjectURL(await (await raw(`/admin/staff/${staffId}/id-card`)).blob()),
   forgotPassword: (email) => post('/auth/staff/password/forgot', { email }),

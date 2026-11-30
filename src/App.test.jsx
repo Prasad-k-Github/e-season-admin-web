@@ -48,43 +48,59 @@ describe('login and officer registration', () => {
     expect(await screen.findByText(/waiting for an administrator/)).toBeInTheDocument();
   });
 
-  it('registers an officer and tells them to wait for an admin', async () => {
+  it('registers an officer in four steps and tells them to wait for an admin', async () => {
     window.location.hash = '#/institution';
     const calls = mockApi({
       'GET /api/institutions': () => [{ id: 'i1', name: 'Ministry of Education' }],
       'POST /api/auth/staff/register-officer/email-code': () => ({ sent: true, devCode: '123456' }),
+      'POST /api/auth/staff/register-officer/email-verify': (b) => (b.code === '123456' ? { verified: true } : fail(400, 'email_code_invalid', 'That code is incorrect or has expired. Ask for a new one')),
       'POST /api/auth/staff/register-officer': () => ({ status: 'pending_approval' }),
     });
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Register here' }));
     await screen.findByRole('option', { name: 'Ministry of Education' });
+
+    // step 1: details up to the phone number
     await user.type(screen.getByLabelText('Full name'), 'Kamala Fernando');
-    await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
     await user.selectOptions(screen.getByLabelText('Institution'), 'i1');
     await user.type(screen.getByLabelText('Job title'), 'Establishment Officer');
     await user.type(screen.getByLabelText('Institutional ID number'), 'EDU-7001');
     await user.type(screen.getByLabelText('Mobile number'), '0771230001');
-    await user.upload(screen.getByLabelText(/Photo of your institutional ID card/), new File(['x'], 'id.jpg', { type: 'image/jpeg' }));
-    await user.type(screen.getByLabelText(/^Password/), 'Password#123');
-    await user.type(screen.getByLabelText('Confirm password'), 'Different#123');
-    await user.click(screen.getByRole('button', { name: 'Send verification code' }));
-    expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument();
-    expect(calls.some((c) => c.key.includes('register-officer'))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-    await user.clear(screen.getByLabelText('Confirm password'));
-    await user.type(screen.getByLabelText('Confirm password'), 'Password#123');
+    // step 2: e-mail check; cannot continue until the right code is entered
+    await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
+    expect(screen.getByRole('button', { name: 'Verify and continue' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Send verification code' }));
     expect(await screen.findByText('Demo mode: your code is 123456')).toBeInTheDocument();
-    expect(calls.find((c) => c.key.endsWith('email-code')).body).toEqual({ email: 'kamala@t.test' });
-    expect(calls.some((c) => c.key === 'POST /api/auth/staff/register-officer')).toBe(false); // not created until the code is entered
-
+    await user.type(screen.getByLabelText('Verification code'), '000000');
+    await user.click(screen.getByRole('button', { name: 'Verify and continue' }));
+    expect(await screen.findByText(/incorrect or has expired/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Verification code'));
     await user.type(screen.getByLabelText('Verification code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Verify and continue' }));
+
+    // step 3: ID card photo is required
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Upload a photo of your institutional ID card.')).toBeInTheDocument();
+    await user.upload(screen.getByLabelText(/Photo of your institutional ID card/), new File(['x'], 'id.jpg', { type: 'image/jpeg' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    // step 4: password, then everything is sent once
+    await user.type(await screen.findByLabelText(/^Password/), 'Password#123');
+    await user.type(screen.getByLabelText('Confirm password'), 'Different#123');
+    await user.click(screen.getByRole('button', { name: 'Register' }));
+    expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/auth/staff/register-officer')).toBe(false);
+    await user.clear(screen.getByLabelText('Confirm password'));
+    await user.type(screen.getByLabelText('Confirm password'), 'Password#123');
     await user.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByText('Registration sent')).toBeInTheDocument();
-    const sent = calls.find((c) => c.key === 'POST /api/auth/staff/register-officer').body;
-    expect(sent).toEqual({ fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1', designation: 'Establishment Officer',
-      employeeNo: 'EDU-7001', phone: '0771230001', code: '123456', idCard: 'file:id.jpg' });
+    expect(calls.find((c) => c.key === 'POST /api/auth/staff/register-officer').body).toEqual({
+      fullName: 'Kamala Fernando', email: 'kamala@t.test', password: 'Password#123', institutionId: 'i1', designation: 'Establishment Officer',
+      employeeNo: 'EDU-7001', phone: '0771230001', code: '123456', idCard: 'file:id.jpg',
+    });
   });
 });
 
