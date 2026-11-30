@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
-import { Badge, Empty } from '../ui.jsx';
+import { Badge, Cards, Empty, Facts, RequestCard } from '../ui.jsx';
 
 function RefCell({ inst, onSaved }) {
   const [editing, setEditing] = useState(false);
@@ -63,21 +63,14 @@ export default function Institutions() {
         {(err || error) && <div className="error">{err || error}</div>}
       </div>
       <input className="search" placeholder="Search by name or official number…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {data && list.length === 0 ? <Empty hint="Try a different search, or add the institution above.">No institutions found.</Empty> : (
-        <div className="table-scroll">
-          <table>
-            <thead><tr><th>Name</th><th>Official number</th><th>Organisation code</th><th>Status</th></tr></thead>
-            <tbody>{list.map((i) => (
-              <tr key={i.id}>
-                <td><strong>{i.name}</strong></td>
-                <td><RefCell inst={i} onSaved={reload} /></td>
-                <td><code>{i.orgAuthCode}</code></td>
-                <td><Badge status={i.isActive ? 'active' : 'disabled'}>{i.isActive ? 'Active' : 'Disabled'}</Badge></td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      )}
+      {data && list.length === 0 && <Empty hint="Try a different search, or add the institution above.">No institutions found.</Empty>}
+      <Cards>
+        {list.map((i) => (
+          <RequestCard key={i.id} name={i.name} badge={<Badge status={i.isActive ? 'active' : 'disabled'}>{i.isActive ? 'Active' : 'Disabled'}</Badge>}>
+            <Facts items={[['Official number', <RefCell inst={i} onSaved={reload} />], ['Organisation code', <code>{i.orgAuthCode}</code>]]} />
+          </RequestCard>
+        ))}
+      </Cards>
     </section>
   );
 }

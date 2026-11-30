@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
 import DecisionBox from './DecisionBox.jsx';
+import { Avatar, Badge, Empty, ago } from '../ui.jsx';
 
 const DOC_LABEL = { photo: 'Passenger photo', nic_front: 'NIC front', nic_back: 'NIC back' };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : '');
@@ -74,17 +75,18 @@ export default function Queue({ role }) {
         </div>
         {error && <div className="error">{error}</div>}
         {loading && !data && <p className="muted">Loading…</p>}
-        {data && list.length === 0 && <p className="muted">Nothing waiting. 🎉</p>}
+        {data && list.length === 0 && <Empty hint="New requests appear here as passengers register.">Nothing waiting.</Empty>}
         {list.map((u) => (
           <button key={u.id} className={sel === u.id ? 'row-item on' : 'row-item'} onClick={() => setSel(u.id)}>
-            <strong>{u.fullName}</strong>
-            <small>{u.passengerType}{u.institution ? ` · ${u.institution}` : ''} · {fmt(u.submittedAt)}</small>
+            <span className="row-top"><Avatar name={u.fullName} size={36} /><span className="row-who"><strong>{u.fullName}</strong>
+              <small>{u.passengerType}{u.institution ? ` · ${u.institution}` : ''}</small></span></span>
+            <span className="row-bottom"><Badge tone="wait">Waiting</Badge><small>{ago(u.submittedAt)}</small></span>
           </button>
         ))}
       </section>
       <section className="pane">
         {sel ? <Detail key={sel} id={sel} role={role} onDone={() => { setSel(null); reload(); }} />
-          : <p className="muted">Select a passenger from the list.</p>}
+          : <Empty hint="Their details and documents appear here.">Select a request from the list.</Empty>}
       </section>
     </div>
   );

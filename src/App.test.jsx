@@ -106,11 +106,19 @@ describe('login and officer registration', () => {
 
 describe('admin pages', () => {
   it('overview shows the counts and jumps to a tab', async () => {
-    mockApi({ 'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/passengers': () => [] });
+    mockApi({
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/passengers': () => [],
+      'GET /api/staff/users/pending': () => [{ id: 'u9', fullName: 'Nimali Silva', passengerType: 'government', institution: 'Ministry of Health', submittedAt: new Date().toISOString() }],
+      'GET /api/admin/staff': () => [],
+    });
     signIn('admin', 'Demo Admin');
     const user = userEvent.setup();
     render(<App />);
-    expect(await screen.findByText('Identity checks waiting')).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for you')).toBeInTheDocument();
+    expect(screen.getByText('Identity checks', { selector: 'strong' })).toBeInTheDocument();
+    const req = (await screen.findByText('Nimali Silva', { selector: 'strong' })).closest('.card');
+    expect(within(req).getByText('Identity check')).toBeInTheDocument();
+    expect(within(req).getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.getByText('20')).toBeInTheDocument();
     await user.click(screen.getByText('Passengers', { selector: 'span' }));
     expect(await screen.findByText('No passengers found.')).toBeInTheDocument();

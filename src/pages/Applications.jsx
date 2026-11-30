@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
+import { Badge, Cards, Empty, Facts, RequestCard } from '../ui.jsx';
 
 const STATUS = {
   approved_awaiting_payment: 'Awaiting payment', paid: 'Paid', rejected: 'Rejected', cancelled: 'Cancelled',
@@ -43,23 +44,19 @@ export default function Applications() {
       <p className="hint">Latest 200. Government employees are confirmed by their institution, so their applications need no officer approval.</p>
       {(error || err) && <div className="error">{error || err}</div>}
       {loading && !data && <p className="muted">Loading…</p>}
-      {data && list.length === 0 && <p className="muted">No applications.</p>}
-      {list.length > 0 && (
-        <table>
-          <thead><tr><th>Passenger</th><th>Route</th><th>Class</th><th>Period</th><th>Starts</th><th>Fare</th><th>Status</th><th /></tr></thead>
-          <tbody>{list.map((a) => (
-            <React.Fragment key={a.id}>
-              <tr>
-                <td>{a.holderName}<small>{a.passengerType}{a.institution ? ` · ${a.institution}` : ''}</small></td>
-                <td>{a.fromStation} → {a.toStation}</td><td>{a.ticketClass}</td>
-                <td>{a.period}{a.durationMonths ? ` × ${a.durationMonths}` : ''}</td>
-                <td>{fmt(a.startDate)}</td><td>LKR {a.fareLkr.toLocaleString()}</td>
-                <td>{STATUS[a.status] || a.status}{a.rejectionReason ? <small>{a.rejectionReason}</small> : null}</td>
-                <td>{(a.status === 'approved_awaiting_payment' || a.status === 'pending_institution_approval') &&
-                  <button className="danger-outline" onClick={() => { setStopping(a.id); setReason(''); setErr(''); }}>Reject</button>}</td>
-              </tr>
+      {data && list.length === 0 && <Empty hint="Applications appear here when passengers apply for a season ticket.">No applications.</Empty>}
+      <Cards>
+        {list.map((a) => {
+          const open = a.status === 'approved_awaiting_payment' || a.status === 'pending_institution_approval';
+          return (
+            <RequestCard key={a.id} name={a.holderName} subtitle={`${a.passengerType}${a.institution ? ` · ${a.institution}` : ''}`}
+              badge={<Badge status={a.status}>{STATUS[a.status] || a.status}</Badge>}
+              actions={open && stopping !== a.id && <button className="danger-outline" onClick={() => { setStopping(a.id); setReason(''); setErr(''); }}>Reject</button>}>
+              <div className="route"><strong>{a.fromStation}</strong><span aria-hidden="true">→</span><strong>{a.toStation}</strong></div>
+              <Facts items={[['Class', a.ticketClass], ['Period', `${a.period}${a.durationMonths ? ` × ${a.durationMonths}` : ''}`],
+                ['Starts', fmt(a.startDate)], ['Fare', `LKR ${a.fareLkr.toLocaleString()}`], ['Reason', a.rejectionReason]]} />
               {stopping === a.id && (
-                <tr><td colSpan={8}>
+                <div className="req-extra">
                   <label>Reason (shown to the passenger)
                     <textarea rows={2} value={reason} onChange={(x) => setReason(x.target.value)} />
                   </label>
@@ -67,12 +64,12 @@ export default function Applications() {
                     <button className="danger" disabled={busy || reason.trim().length < 3} onClick={() => stop(a.id)}>Confirm rejection</button>
                     <button className="ghost" disabled={busy} onClick={() => setStopping(null)}>Cancel</button>
                   </div>
-                </td></tr>
+                </div>
               )}
-            </React.Fragment>
-          ))}</tbody>
-        </table>
-      )}
+            </RequestCard>
+          );
+        })}
+      </Cards>
     </section>
   );
 }

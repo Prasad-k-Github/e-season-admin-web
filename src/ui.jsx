@@ -58,3 +58,44 @@ export function Empty({ children, hint }) {
     </div>
   );
 }
+
+/** "5 minutes ago", "2 days ago"; falls back to the date for old items. */
+export function ago(value) {
+  if (!value) return '';
+  const t = new Date(value).getTime();
+  if (Number.isNaN(t)) return '';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(t).toLocaleDateString();
+}
+
+/** One request or record as a card: who it is about, what it is, the facts, and what you can do. */
+export function RequestCard({ name, subtitle, tag, badge, time, children, actions, tone }) {
+  return (
+    <article className={`card req${tone ? ` ${tone}` : ''}`}>
+      <header className="req-head">
+        <Avatar name={name} size={40} />
+        <div className="req-who"><strong>{name}</strong>{subtitle && <small>{subtitle}</small>}</div>
+      </header>
+      {(tag || badge || time) && <div className="req-meta"><span className="req-tags">{tag}{badge}</span>{time && <small>{time}</small>}</div>}
+      {children}
+      {actions && <footer className="req-actions">{actions}</footer>}
+    </article>
+  );
+}
+
+/** Label/value pairs in a tidy grid. Items with no value are skipped. */
+export function Facts({ items }) {
+  const shown = items.filter(([, v]) => v !== undefined && v !== null && v !== '');
+  if (!shown.length) return null;
+  return (
+    <dl className="facts">
+      {shown.map(([k, v]) => (<React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>))}
+    </dl>
+  );
+}
+
+export const Cards = ({ children }) => <div className="cards">{children}</div>;

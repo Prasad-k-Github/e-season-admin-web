@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
+import { Badge, Cards, Empty, Facts, RequestCard } from '../ui.jsx';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString() : '');
 
@@ -35,32 +36,28 @@ export default function Employees() {
       <p className="hint">People your institution has confirmed. Removing someone stops their season applications; they can ask to rejoin later.</p>
       {(error || err) && <div className="error">{error || err}</div>}
       {loading && !data && <p className="muted">Loading…</p>}
-      {data && list.length === 0 && <p className="muted">{status === 'active' ? 'No confirmed employees yet.' : 'Nobody has been removed.'}</p>}
-      {list.length > 0 && (
-        <table>
-          <thead><tr><th>Name</th><th>NIC</th><th>Employee no.</th><th>Designation</th><th>Phone</th><th>{status === 'active' ? 'Confirmed' : 'Removed'}</th><th /></tr></thead>
-          <tbody>{list.map((e) => (
-            <React.Fragment key={e.id}>
-              <tr>
-                <td>{e.fullName}</td><td>•••••{e.nicLast4}</td><td>{e.employeeNo || '–'}</td><td>{e.designation || '–'}</td><td>{e.phone}</td>
-                <td>{status === 'active' ? fmt(e.confirmedAt) : `${fmt(e.removedAt)} · ${e.removedReason || ''}`}</td>
-                <td>{status === 'active' && <button className="danger-outline" onClick={() => { setRemoving(e.id); setReason(''); setErr(''); }}>Remove</button>}</td>
-              </tr>
-              {removing === e.id && (
-                <tr><td colSpan={7}>
-                  <label>Reason for removing {e.fullName} (shown to the employee)
-                    <textarea rows={2} value={reason} onChange={(x) => setReason(x.target.value)} />
-                  </label>
-                  <div className="row">
-                    <button className="danger" disabled={busy || reason.trim().length < 3} onClick={() => remove(e.id)}>Confirm removal</button>
-                    <button className="ghost" disabled={busy} onClick={() => setRemoving(null)}>Cancel</button>
-                  </div>
-                </td></tr>
-              )}
-            </React.Fragment>
-          ))}</tbody>
-        </table>
-      )}
+      {data && list.length === 0 && <Empty hint="Employees appear here once you confirm them.">{status === 'active' ? 'No confirmed employees yet.' : 'Nobody has been removed.'}</Empty>}
+      <Cards>
+        {list.map((e) => (
+          <RequestCard key={e.id} name={e.fullName} subtitle={e.designation || 'No job title'}
+            badge={<Badge status={status === 'active' ? 'active' : 'removed'}>{status === 'active' ? 'Current' : 'Removed'}</Badge>}
+            actions={status === 'active' && removing !== e.id && <button className="danger-outline" onClick={() => { setRemoving(e.id); setReason(''); setErr(''); }}>Remove</button>}>
+            <Facts items={[['Employee no.', e.employeeNo || '–'], ['Phone', e.phone], ['NIC', `•••••${e.nicLast4}`],
+              [status === 'active' ? 'Confirmed' : 'Removed', status === 'active' ? fmt(e.confirmedAt) : `${fmt(e.removedAt)}${e.removedReason ? ` · ${e.removedReason}` : ''}`]]} />
+            {removing === e.id && (
+              <div className="req-extra">
+                <label>Reason for removing {e.fullName} (shown to the employee)
+                  <textarea rows={2} value={reason} onChange={(x) => setReason(x.target.value)} />
+                </label>
+                <div className="row">
+                  <button className="danger" disabled={busy || reason.trim().length < 3} onClick={() => remove(e.id)}>Confirm removal</button>
+                  <button className="ghost" disabled={busy} onClick={() => setRemoving(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </RequestCard>
+        ))}
+      </Cards>
     </section>
   );
 }

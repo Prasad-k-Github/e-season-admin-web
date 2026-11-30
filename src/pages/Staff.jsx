@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
 import DecisionBox from './DecisionBox.jsx';
+import { Badge, Cards, Empty, Facts, RequestCard, ago } from '../ui.jsx';
 
 function IdCard({ staffId }) {
   const [url, setUrl] = useState('');
@@ -15,6 +16,7 @@ function IdCard({ staffId }) {
   );
 }
 
+const ROLE = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 const empty = { fullName: '', email: '', password: '', role: 'institution_officer', institutionId: '', stationId: '' };
 
 export default function StaffPage() {
@@ -39,34 +41,31 @@ export default function StaffPage() {
   }
 
   const pending = (staff.data || []).filter((s) => s.approvalStatus === 'pending');
+  const others = (staff.data || []).filter((s) => s.approvalStatus !== 'pending');
   const instName = (id) => (inst.data || []).find((i) => i.id === id)?.name || '';
   const stList = Array.isArray(stations.data) ? stations.data : (stations.data?.stations || []);
 
   return (
-    <section className="wide">
+    <section className="wide full-width">
       {pending.length > 0 && (
         <>
           <h2>Officer registrations waiting for approval <span className="count">{pending.length}</span></h2>
-          {pending.map((p) => (
-            <div className="card app" key={p.id}>
-              <div className="app-head">
-                <div><strong>{p.fullName}</strong><small>{p.email}</small></div>
-                <div className="right"><strong>{p.institution || instName(p.institutionId)}</strong><small>{new Date(p.createdAt).toLocaleString()}</small></div>
-              </div>
-              <dl>
-                <dt>Job title</dt><dd>{p.designation || '–'}</dd>
-                <dt>ID number</dt><dd>{p.employeeNo || '–'}</dd>
-                <dt>Phone</dt><dd>{p.phone || '–'}</dd>
-              </dl>
-              {p.hasIdCard && <IdCard staffId={p.id} />}
-              {open === p.id ? (
-                <DecisionBox approveLabel="Approve officer" onDecide={async (d, r) => { await api.officerDecision(p.id, d, r); setOpen(null); staff.reload(); }} />
-              ) : <button className="ghost" onClick={() => setOpen(p.id)}>Review</button>}
-            </div>
-          ))}
+          <Cards>
+            {pending.map((p) => (
+              <RequestCard key={p.id} name={p.fullName} subtitle={p.email} tone="urgent" time={ago(p.createdAt)}
+                tag={<Badge tone="wait">Officer sign-up</Badge>}
+                actions={open === p.id
+                  ? <DecisionBox approveLabel="Approve officer" onDecide={async (d, r) => { await api.officerDecision(p.id, d, r); setOpen(null); staff.reload(); }} />
+                  : <button className="primary" onClick={() => setOpen(p.id)}>Review</button>}>
+                <Facts items={[['Institution', p.institution || instName(p.institutionId)], ['Job title', p.designation || '–'],
+                  ['ID number', p.employeeNo || '–'], ['Phone', p.phone || '–']]} />
+                {p.hasIdCard && <IdCard staffId={p.id} />}
+              </RequestCard>
+            ))}
+          </Cards>
         </>
       )}
-      <h2>Staff accounts</h2>
+      <h2>Staff accounts <span className="count">{others.length}</span></h2>
       <form className="card grid" onSubmit={add}>
         <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} /></label>
         <label>E-mail<input type="email" value={f.email} onChange={set('email')} required /></label>
@@ -98,38 +97,40 @@ export default function StaffPage() {
       </form>
       {msg && <div className="ok">{msg}</div>}
       {(err || staff.error) && <div className="error">{err || staff.error}</div>}
-      <table>
-        <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Status</th><th /></tr></thead>
-        <tbody>{(staff.data || []).map((s) => (
-          <React.Fragment key={s.id}>
-          <tr><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td>
-            <td>{s.approvalStatus === 'approved' && (
-              <button className={s.isActive ? 'danger-outline' : 'ghost'} onClick={async () => {
-                setErr('');
-                try { await api.setStaffActive(s.id, !s.isActive); staff.reload(); } catch (x) { setErr(x.message); }
-              }}>{s.isActive ? 'Disable' : 'Enable'}</button>
-            )}
-            {s.approvalStatus === 'approved' && (
-              <button className="ghost" onClick={() => { setPwFor(pwFor === s.id ? null : s.id); setTempPw(''); setErr(''); setMsg(''); }}>Set password</button>
-            )}</td></tr>
-          {pwFor === s.id && (
-            <tr><td colSpan={6}>
-              <label>Temporary password for {s.fullName} (8+ characters). Tell them to change it in "My account".
-                <input type="text" value={tempPw} onChange={(e) => setTempPw(e.target.value)} autoComplete="off" />
-              </label>
-              <div className="row">
-                <button className="primary" disabled={tempPw.length < 8} onClick={async () => {
+      <Cards>
+        {others.map((s) => (
+          <RequestCard key={s.id} name={s.fullName} subtitle={s.email}
+            badge={s.approvalStatus === 'rejected' ? <Badge status="rejected">Rejected</Badge> : <Badge status={s.isActive ? 'active' : 'disabled'}>{s.isActive ? 'Active' : 'Disabled'}</Badge>}
+            actions={s.approvalStatus === 'approved' && (
+              <>
+                <button className={s.isActive ? 'danger-outline' : 'ghost'} onClick={async () => {
                   setErr('');
-                  try { await api.setStaffPassword(s.id, tempPw); setMsg(`Temporary password set for ${s.email}.`); setPwFor(null); setTempPw(''); }
-                  catch (x) { setErr(x.message); }
-                }}>Save password</button>
-                <button className="ghost" onClick={() => setPwFor(null)}>Cancel</button>
+                  try { await api.setStaffActive(s.id, !s.isActive); staff.reload(); } catch (x) { setErr(x.message); }
+                }}>{s.isActive ? 'Disable' : 'Enable'}</button>
+                <button className="ghost" onClick={() => { setPwFor(pwFor === s.id ? null : s.id); setTempPw(''); setErr(''); setMsg(''); }}>Set password</button>
+              </>
+            )}>
+            <Facts items={[['Role', ROLE[s.role] || s.role], ['Institution', instName(s.institutionId)], ['Job title', s.designation], ['Phone', s.phone],
+              ['Reason', s.approvalStatus === 'rejected' ? s.rejectionReason : undefined]]} />
+            {pwFor === s.id && (
+              <div className="req-extra">
+                <label>Temporary password for {s.fullName} (8+ characters). Tell them to change it in "My account".
+                  <input type="text" value={tempPw} onChange={(e) => setTempPw(e.target.value)} autoComplete="off" />
+                </label>
+                <div className="row">
+                  <button className="primary" disabled={tempPw.length < 8} onClick={async () => {
+                    setErr('');
+                    try { await api.setStaffPassword(s.id, tempPw); setMsg(`Temporary password set for ${s.email}.`); setPwFor(null); setTempPw(''); }
+                    catch (x) { setErr(x.message); }
+                  }}>Save password</button>
+                  <button className="ghost" onClick={() => setPwFor(null)}>Cancel</button>
+                </div>
               </div>
-            </td></tr>
-          )}
-          </React.Fragment>
-        ))}</tbody>
-      </table>
+            )}
+          </RequestCard>
+        ))}
+      </Cards>
+      {staff.data && others.length === 0 && <Empty>No staff accounts yet.</Empty>}
     </section>
   );
 }

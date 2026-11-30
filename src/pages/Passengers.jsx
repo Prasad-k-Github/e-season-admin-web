@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
-import { Avatar, Badge, Empty } from '../ui.jsx';
+import { Badge, Cards, Empty, Facts, RequestCard } from '../ui.jsx';
 
 const STATUS = {
   pending_institution_approval: 'Waiting for institution', pending_verification: 'Waiting for identity check',
@@ -31,19 +31,16 @@ export default function Passengers() {
       {error && <div className="error">{error}</div>}
       {loading && !data && <p className="muted">Loading…</p>}
       {data && list.length === 0 && <Empty hint="Try a different name, phone number or status.">No passengers found.</Empty>}
-      {list.length > 0 && (
-        <div className="table-scroll"><table>
-          <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Phone</th><th>E-mail</th><th>NIC</th><th>Institution</th><th>Registered</th></tr></thead>
-          <tbody>{list.map((p) => (
-            <tr key={p.id}>
-              <td><span className="person"><Avatar name={p.fullName} /><strong>{p.fullName}</strong></span></td><td>{p.passengerType}</td><td><Badge status={p.verificationStatus}>{STATUS[p.verificationStatus] || p.verificationStatus}</Badge></td>
-              <td>{p.phone}</td><td>{p.email || '–'}</td><td>•••••{p.nicLast4}</td>
-              <td>{p.institution ? <>{p.institution}{p.employmentStatus === 'removed' && <small>removed by institution</small>}</> : '–'}</td>
-              <td>{new Date(p.createdAt).toLocaleDateString()}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
+      <Cards>
+        {list.map((p) => (
+          <RequestCard key={p.id} name={p.fullName} subtitle={p.passengerType}
+            badge={<Badge status={p.verificationStatus}>{STATUS[p.verificationStatus] || p.verificationStatus}</Badge>}
+            time={`Registered ${new Date(p.createdAt).toLocaleDateString()}`}>
+            <Facts items={[['Phone', p.phone], ['E-mail', p.email || '–'], ['NIC', `•••••${p.nicLast4}`],
+              ['Institution', p.institution ? <>{p.institution}{p.employmentStatus === 'removed' && <small>removed by institution</small>}</> : undefined]]} />
+          </RequestCard>
+        ))}
+      </Cards>
     </section>
   );
 }
