@@ -195,3 +195,9 @@ button.stat:hover:not(:disabled) { border-color:var(--amethyst); box-shadow:0 1p
 .full-width .card { padding:1.5rem 1.7rem; }
 .actions .link { text-decoration:none; } .actions .link:hover { text-decoration:underline; }
 .ref-edit { display:inline-flex; align-items:center; gap:.6rem; flex-wrap:wrap; } .ref-edit input { width:200px; padding:.35rem .5rem; }
+
+/* ----- portal chooser ----- */
+.portals { display:flex; flex-direction:column; gap:.9rem; }
+.portal { display:flex; align-items:center; gap:1rem; text-align:left; padding:1.1rem 1.2rem; border-radius:16px; border:1.5px solid var(--line); background:var(--paper); box-shadow:var(--shadow); }
+.portal:hover:not(:disabled) { border-color:var(--amethyst); background:#fcfaff; }
+.portal .icon { color:var(--violet-2); } .portal strong { display:block; color:var(--ink); font-size:1.02rem; }

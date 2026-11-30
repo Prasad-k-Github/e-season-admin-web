@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import App from './App.jsx';
 import { mockApi, fail, signIn } from './test/helpers.js';
 
@@ -11,7 +11,10 @@ const OVERVIEW = {
 };
 
 describe('login and officer registration', () => {
+  beforeEach(() => { window.location.hash = ''; });
+
   it('signs in and shows the admin tabs', async () => {
+    window.location.hash = '#/admin';
     mockApi({
       'POST /api/auth/staff/login': (b) => (b.password === 'right-pass'
         ? { token: 't', staff: { id: 'a', fullName: 'Demo Admin', role: 'admin' } }
@@ -35,6 +38,7 @@ describe('login and officer registration', () => {
   });
 
   it('shows the pending-approval message returned by the server', async () => {
+    window.location.hash = '#/institution';
     mockApi({ 'POST /api/auth/staff/login': () => fail(403, 'pending_approval', 'Your registration is waiting for an administrator to approve it') });
     const user = userEvent.setup();
     render(<App />);
@@ -45,6 +49,7 @@ describe('login and officer registration', () => {
   });
 
   it('registers an officer and tells them to wait for an admin', async () => {
+    window.location.hash = '#/institution';
     const calls = mockApi({
       'GET /api/institutions': () => [{ id: 'i1', name: 'Ministry of Education' }],
       'POST /api/auth/staff/register-officer': () => ({ status: 'pending_approval' }),
@@ -333,5 +338,34 @@ describe('institutions', () => {
     await user.type(screen.getByLabelText('Official number for Ministry of Education'), 'T-230');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.find((c) => c.key.startsWith('PATCH'))?.body).toEqual({ officialRef: 'T-230' }));
+  });
+});
+
+describe('separate sign-in pages', () => {
+  beforeEach(() => { window.location.hash = ''; });
+
+  it('offers a choice, and each page only lets its own role in', async () => {
+    mockApi({
+      'POST /api/auth/staff/login': (b) => ({ token: 't', staff: { id: 'x', fullName: 'Some One', role: b.email.startsWith('admin') ? 'admin' : 'institution_officer' } }),
+      'GET /api/admin/overview': () => OVERVIEW,
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: /Institution officer/ }));
+    expect(await screen.findByRole('heading', { name: 'Institution sign-in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Register here' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('E-mail'), 'admin@t.test');
+    await user.type(screen.getByLabelText('Password'), 'Password#123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/Administrators sign in on the administrator page/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to administrator sign-in' }));
+    expect(await screen.findByRole('heading', { name: 'Administrator sign-in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register here' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('E-mail'), 'officer@t.test');
+    await user.type(screen.getByLabelText('Password'), 'Password#123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/Institution officers sign in on the institution page/)).toBeInTheDocument();
   });
 });

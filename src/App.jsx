@@ -19,6 +19,29 @@ const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', app
 const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', employees: 'People', staff: 'People',
   institutions: 'Setup', catalog: 'Setup', audit: 'Setup', account: 'Me' };
 
+const portalFromHash = () => (window.location.hash === '#/institution' ? 'institution' : window.location.hash === '#/admin' ? 'admin' : '');
+const goPortal = (p) => { window.location.hash = p ? `#/${p}` : ''; };
+
+function PortalChooser() {
+  return (
+    <div className="auth">
+      <div className="auth-hero">
+        <div className="brand"><img src="/train_logo.png" alt="" />E-Season</div>
+        <h1>Season tickets, checked and approved in one place.</h1>
+        <p>Choose how you sign in.</p>
+      </div>
+      <div className="auth-panel">
+        <div className="auth-card portals">
+          <h1>Welcome</h1>
+          <p className="muted">Who are you signing in as?</p>
+          <button className="portal" onClick={() => goPortal('admin')}><Icon name="identity" size={26} /><span><strong>Administrator</strong><small>Identity checks, institutions, staff and fares</small></span></button>
+          <button className="portal" onClick={() => goPortal('institution')}><Icon name="building" size={26} /><span><strong>Institution officer</strong><small>Confirm and manage your institution's employees</small></span></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 
 function tabsFor(role) {
@@ -40,6 +63,13 @@ function tabsFor(role) {
 export default function App() {
   const [user, setUser] = useState(() => session.get());
   const [tab, setTab] = useState(null);
+  const [portal, setPortal] = useState(portalFromHash);
+
+  useEffect(() => {
+    const h = () => setPortal(portalFromHash());
+    window.addEventListener('hashchange', h);
+    return () => window.removeEventListener('hashchange', h);
+  }, []);
 
   useEffect(() => {
     const off = () => setUser(null);
@@ -47,7 +77,10 @@ export default function App() {
     return () => window.removeEventListener('eseason:logout', off);
   }, []);
 
-  if (!user) return <Login onLogin={(s) => { session.set(s); setUser(s); setTab(null); }} />;
+  if (!user) {
+    if (!portal) return <PortalChooser />;
+    return <Login key={portal} portal={portal} onSwitch={goPortal} onLogin={(s) => { session.set(s); setUser(s); setTab(null); }} />;
+  }
 
   const role = user.staff.role;
   const tabs = tabsFor(role);
@@ -71,7 +104,7 @@ export default function App() {
         <div className="who">
           <Avatar name={user.staff.fullName} size={36} />
           <div><strong>{user.staff.fullName}</strong><small>{ROLE_LABEL[role] || role}</small></div>
-          <button className="ghost" title="Sign out" onClick={() => { session.clear(); setUser(null); }}><Icon name="out" size={18} /><span className="sr">Sign out</span></button>
+          <button className="ghost" title="Sign out" onClick={() => { session.clear(); setUser(null); goPortal(role === 'admin' ? 'admin' : 'institution'); }}><Icon name="out" size={18} /><span className="sr">Sign out</span></button>
         </div>
       </aside>
       <main><Page role={role} goTo={setTab} onRenamed={() => setUser(session.get())} /></main>

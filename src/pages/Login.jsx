@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 
-function AuthShell({ children }) {
+const COPY = {
+  admin: ['Run the whole season ticket system.', 'Check identities, manage institutions, staff and fares, and see everything that needs attention.'],
+  institution: ['Confirm your institution\'s employees.', 'Approve new employees and job changes, and keep your staff list up to date.'],
+};
+
+function AuthShell({ children, portal = 'admin' }) {
   return (
     <div className="auth">
       <div className="auth-hero">
-        <div className="brand"><img src="/train_logo.png" alt="" />E-Season <span>Admin</span></div>
-        <h1>Season tickets, checked and approved in one place.</h1>
-        <p>Verify passengers, confirm employees and keep fares up to date for Sri Lanka Railways.</p>
+        <div className="brand"><img src="/train_logo.png" alt="" />E-Season <span>{portal === 'admin' ? 'Admin' : 'Institutions'}</span></div>
+        <h1>{COPY[portal][0]}</h1>
+        <p>{COPY[portal][1]}</p>
       </div>
       <div className="auth-panel">{children}</div>
     </div>
@@ -130,7 +135,7 @@ function ForgotPassword({ onBack, initialEmail }) {
   );
 }
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, portal = 'admin', onSwitch }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -141,25 +146,33 @@ export default function Login({ onLogin }) {
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setError('');
-    try { onLogin(await api.login(email, password)); }
-    catch (err) { setError(err.message); }
+    try {
+      const session = await api.login(email, password);
+      const role = session.staff.role;
+      if (role === 'station_staff') throw new Error('Station staff sign in with the station app, not on this website.');
+      if (portal === 'admin' && role !== 'admin') throw new Error('This is the administrator sign-in. Institution officers sign in on the institution page.');
+      if (portal === 'institution' && role !== 'institution_officer') throw new Error('This is the institution sign-in. Administrators sign in on the administrator page.');
+      onLogin(session);
+    } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
 
-  if (forgot) return <AuthShell><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
-  if (registering) return <AuthShell><RegisterOfficer onBack={() => setRegistering(false)} /></AuthShell>;
+  if (forgot) return <AuthShell portal={portal}><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
+  if (registering) return <AuthShell portal={portal}><RegisterOfficer onBack={() => setRegistering(false)} /></AuthShell>;
 
+  const isAdmin = portal === 'admin';
   return (
-    <AuthShell>
+    <AuthShell portal={portal}>
       <form className="auth-card" onSubmit={submit}>
-        <h1>Sign in</h1>
-        <p className="muted">Sign in with your staff account.</p>
+        <h1>{isAdmin ? 'Administrator sign-in' : 'Institution sign-in'}</h1>
+        <p className="muted">{isAdmin ? 'For E-Season administrators.' : 'For officers of a government institution.'}</p>
         <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="muted switch"><button type="button" className="link" onClick={() => setForgot(true)}>Forgot password?</button></p>
-        <p className="muted switch">Institution officer without an account? <button type="button" className="link" onClick={() => setRegistering(true)}>Register here</button></p>
+        {!isAdmin && <p className="muted switch">Institution officer without an account? <button type="button" className="link" onClick={() => setRegistering(true)}>Register here</button></p>}
+        <p className="muted switch">{isAdmin ? 'Institution officer?' : 'Administrator?'} <button type="button" className="link" onClick={() => onSwitch(isAdmin ? 'institution' : 'admin')}>{isAdmin ? 'Go to institution sign-in' : 'Go to administrator sign-in'}</button></p>
       </form>
     </AuthShell>
   );
