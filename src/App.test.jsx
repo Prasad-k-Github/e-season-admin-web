@@ -56,7 +56,7 @@ describe('login and officer registration', () => {
     });
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('tab', { name: 'Sign Up' }));
+    await user.click(screen.getByRole('button', { name: 'Register here' }));
     await screen.findByRole('option', { name: 'Ministry of Education' });
     await user.type(screen.getByLabelText('Full name'), 'Kamala Fernando');
     await user.type(screen.getByLabelText('E-mail'), 'kamala@t.test');
@@ -341,31 +341,31 @@ describe('institutions', () => {
   });
 });
 
-describe('separate sign-in pages', () => {
+describe('admin and institution tabs on the sign-in page', () => {
   beforeEach(() => { window.location.hash = ''; });
 
-  it('offers a choice, and each page only lets its own role in', async () => {
+  it('switches between Admin and Institution, and each only lets its own role in', async () => {
     mockApi({
       'POST /api/auth/staff/login': (b) => ({ token: 't', staff: { id: 'x', fullName: 'Some One', role: b.email.startsWith('admin') ? 'admin' : 'institution_officer' } }),
       'GET /api/admin/overview': () => OVERVIEW,
     });
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: /Institution officer/ }));
+    expect(screen.getByRole('heading', { name: 'Admin sign-in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register here' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Institution' }));
     expect(await screen.findByRole('heading', { name: 'Institution sign-in' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Sign Up' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Register here' })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('E-mail'), 'admin@t.test');
     await user.type(screen.getByLabelText('Password'), 'Password#123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/Administrators sign in on the administrator page/)).toBeInTheDocument();
+    expect(await screen.findByText(/Administrators sign in on the Admin tab/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Go to administrator sign-in' }));
-    expect(await screen.findByRole('heading', { name: 'Administrator sign-in' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Sign Up' })).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText('E-mail'), 'officer@t.test');
+    await user.click(screen.getByRole('tab', { name: 'Admin' }));
+    await user.type(await screen.findByLabelText('E-mail'), 'officer@t.test');
     await user.type(screen.getByLabelText('Password'), 'Password#123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/Institution officers sign in on the institution page/)).toBeInTheDocument();
+    expect(await screen.findByText(/Institution officers sign in on the Institution tab/)).toBeInTheDocument();
   });
 });

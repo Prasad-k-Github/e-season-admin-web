@@ -6,12 +6,12 @@ const COPY = {
   institution: ['Confirm your institution\'s employees.', 'Approve new employees and job changes, and keep your staff list up to date.'],
 };
 
-/** Login | Sign Up switch, same idea as the passenger app. Only the institution page has sign-up. */
-function Tabs({ tab, onChange }) {
+/** Admin | Institution switch at the top of every sign-in view. */
+function Tabs({ portal, onChange }) {
   return (
-    <div className="auth-tabs" role="tablist" aria-label="Sign in or sign up">
-      {[['login', 'Login'], ['signup', 'Sign Up']].map(([k, label]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>
+    <div className="auth-tabs" role="tablist" aria-label="Sign in as">
+      {[['admin', 'Admin'], ['institution', 'Institution']].map(([k, label]) => (
+        <button key={k} type="button" role="tab" aria-selected={portal === k} className={portal === k ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>
       ))}
     </div>
   );
@@ -151,7 +151,7 @@ export default function Login({ onLogin, portal = 'admin', onSwitch }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState('login');
+  const [registering, setRegistering] = useState(false);
   const [forgot, setForgot] = useState(false);
 
   async function submit(e) {
@@ -161,31 +161,31 @@ export default function Login({ onLogin, portal = 'admin', onSwitch }) {
       const session = await api.login(email, password);
       const role = session.staff.role;
       if (role === 'station_staff') throw new Error('Station staff sign in with the station app, not on this website.');
-      if (portal === 'admin' && role !== 'admin') throw new Error('This is the administrator sign-in. Institution officers sign in on the institution page.');
-      if (portal === 'institution' && role !== 'institution_officer') throw new Error('This is the institution sign-in. Administrators sign in on the administrator page.');
+      if (portal === 'admin' && role !== 'admin') throw new Error('This is the Admin tab. Institution officers sign in on the Institution tab.');
+      if (portal === 'institution' && role !== 'institution_officer') throw new Error('This is the Institution tab. Administrators sign in on the Admin tab.');
       onLogin(session);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
 
-  if (forgot) return <AuthShell portal={portal}><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
-  if (tab === 'signup' && portal === 'institution') {
-    return <AuthShell portal={portal}><Tabs tab={tab} onChange={setTab} /><RegisterOfficer onBack={() => setTab('login')} /></AuthShell>;
+  if (forgot) return <AuthShell portal={portal}><Tabs portal={portal} onChange={onSwitch} /><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
+  if (registering && portal === 'institution') {
+    return <AuthShell portal={portal}><Tabs portal={portal} onChange={onSwitch} /><RegisterOfficer onBack={() => setRegistering(false)} /></AuthShell>;
   }
 
   const isAdmin = portal === 'admin';
   return (
     <AuthShell portal={portal}>
-      {!isAdmin && <Tabs tab={tab} onChange={setTab} />}
+      <Tabs portal={portal} onChange={onSwitch} />
       <form className="auth-card" onSubmit={submit}>
-        <h1>{isAdmin ? 'Administrator sign-in' : 'Institution sign-in'}</h1>
+        <h1>{isAdmin ? 'Admin sign-in' : 'Institution sign-in'}</h1>
         <p className="muted">{isAdmin ? 'For E-Season administrators.' : 'For officers of a government institution.'}</p>
         <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="muted switch"><button type="button" className="link" onClick={() => setForgot(true)}>Forgot password?</button></p>
-        <p className="muted switch">{isAdmin ? 'Institution officer?' : 'Administrator?'} <button type="button" className="link" onClick={() => onSwitch(isAdmin ? 'institution' : 'admin')}>{isAdmin ? 'Go to institution sign-in' : 'Go to administrator sign-in'}</button></p>
+        {!isAdmin && <p className="muted switch">Institution officer without an account? <button type="button" className="link" onClick={() => setRegistering(true)}>Register here</button></p>}
       </form>
     </AuthShell>
   );

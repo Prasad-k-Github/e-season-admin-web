@@ -19,28 +19,8 @@ const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', app
 const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', employees: 'People', staff: 'People',
   institutions: 'Setup', catalog: 'Setup', audit: 'Setup', account: 'Me' };
 
-const portalFromHash = () => (window.location.hash === '#/institution' ? 'institution' : window.location.hash === '#/admin' ? 'admin' : '');
-const goPortal = (p) => { window.location.hash = p ? `#/${p}` : ''; };
-
-function PortalChooser() {
-  return (
-    <div className="auth">
-      <div className="auth-hero">
-        <div className="brand"><img src="/train_logo.png" alt="" />E-Season</div>
-        <h1>Season tickets, checked and approved in one place.</h1>
-        <p>Choose how you sign in.</p>
-      </div>
-      <div className="auth-panel">
-        <div className="auth-card portals">
-          <h1>Welcome</h1>
-          <p className="muted">Who are you signing in as?</p>
-          <button className="portal" onClick={() => goPortal('admin')}><Icon name="identity" size={26} /><span><strong>Administrator</strong><small>Identity checks, institutions, staff and fares</small></span></button>
-          <button className="portal" onClick={() => goPortal('institution')}><Icon name="building" size={26} /><span><strong>Institution officer</strong><small>Confirm and manage your institution's employees</small></span></button>
-        </div>
-      </div>
-    </div>
-  );
-}
+const portalFromHash = () => (window.location.hash === '#/institution' ? 'institution' : 'admin');
+const goPortal = (p) => { window.location.hash = `#/${p}`; };
 
 const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 
@@ -78,7 +58,6 @@ export default function App() {
   }, []);
 
   if (!user) {
-    if (!portal) return <PortalChooser />;
     return <Login key={portal} portal={portal} onSwitch={goPortal} onLogin={(s) => { session.set(s); setUser(s); setTab(null); }} />;
   }
 

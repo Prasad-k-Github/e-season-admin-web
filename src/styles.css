@@ -196,16 +196,11 @@ button.stat:hover:not(:disabled) { border-color:var(--amethyst); box-shadow:0 1p
 .actions .link { text-decoration:none; } .actions .link:hover { text-decoration:underline; }
 .ref-edit { display:inline-flex; align-items:center; gap:.6rem; flex-wrap:wrap; } .ref-edit input { width:200px; padding:.35rem .5rem; }
 
-/* ----- portal chooser ----- */
-.portals { display:flex; flex-direction:column; gap:.9rem; }
-.portal { display:flex; align-items:center; gap:1rem; text-align:left; padding:1.1rem 1.2rem; border-radius:16px; border:1.5px solid var(--line); background:var(--paper); box-shadow:var(--shadow); }
-.portal:hover:not(:disabled) { border-color:var(--amethyst); background:#fcfaff; }
-.portal .icon { color:var(--violet-2); } .portal strong { display:block; color:var(--ink); font-size:1.02rem; }
-
-/* ----- Login | Sign Up switch (mirrors the passenger app) ----- */
+/* ----- Admin | Institution switch on the sign-in page ----- */
 .auth-stack { width:min(420px,100%); }
 .auth-stack .auth-card { width:100%; }
 .auth-tabs { display:flex; gap:.25rem; padding:.3rem; margin-bottom:1.4rem; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
 .auth-tabs button { flex:1; border:0; background:transparent; color:var(--muted); padding:.6rem 0; border-radius:10px; font-weight:650; }
 .auth-tabs button:hover:not(:disabled) { background:#f6f2fb; border:0; }
 .auth-tabs button.on { background:var(--ink); color:#fff; box-shadow:0 4px 12px -6px rgba(26,5,51,.7); }
+.auth-tabs button.on, .auth-tabs button.on:hover:not(:disabled) { background:var(--ink); color:#fff; border:0; }
