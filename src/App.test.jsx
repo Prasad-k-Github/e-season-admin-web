@@ -441,6 +441,7 @@ describe('admin tools', () => {
       'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
       'GET /api/admin/tickets': () => ({ total: 1, items: [{ id: 't1', holderName: 'Kamal Perera', fromStation: 'Fort', toStation: 'Galle', ticketClass: 'second',
         validFrom: '2026-11-01', validTo: '2026-11-30', issuedAt: '2026-11-01T00:00:00Z', status: 'active', amountLkr: 400, paymentStatus: 'success' }] }),
+      'GET /api/admin/payments': () => [{ id: 'f1', holderName: 'Sunil Dias', phone: '+94770000000', fromStation: 'Fort', toStation: 'Kandy', amountLkr: 900, status: 'failed', createdAt: '2026-11-02T00:00:00Z' }],
       'POST /api/admin/tickets/t1/cancel': () => ({ status: 'revoked' }),
     });
     signIn('admin');
@@ -448,6 +449,7 @@ describe('admin tools', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Tickets & payments' }));
     expect(await screen.findByText('Kamal Perera')).toBeInTheDocument();
+    expect(await screen.findByText('Sunil Dias')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel and refund' }));
     await user.type(screen.getByPlaceholderText(/Reason/), 'Issued by mistake');
     await user.click(screen.getByRole('button', { name: 'Confirm cancel' }));

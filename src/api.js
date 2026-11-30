@@ -69,6 +69,7 @@ export const api = {
   setPassengerDisabled: (id, isDisabled, reason) => post(`/admin/passengers/${id}/active`, { isDisabled, reason: reason || undefined }),
   updatePassengerContact: (id, body) => patch(`/admin/passengers/${id}`, body),
   setPassengerPassword: (id, newPassword) => post(`/admin/passengers/${id}/password`, { newPassword }),
+  failedPayments: () => json('/admin/payments?status=failed'),
   tickets: (q, status) => json(`/admin/tickets?q=${encodeURIComponent(q || '')}&status=${status || ''}`),
   cancelTicket: (id, reason) => post(`/admin/tickets/${id}/cancel`, { reason }),
   setInstitutionActive: (id, isActive) => post(`/admin/institutions/${id}/active`, { isActive }),

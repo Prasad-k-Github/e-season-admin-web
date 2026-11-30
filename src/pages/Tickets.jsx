@@ -24,6 +24,25 @@ function CancelBox({ t, onDone }) {
   );
 }
 
+function FailedPayments() {
+  const { data } = useLoad(api.failedPayments);
+  const list = data || [];
+  return (
+    <>
+      <h3>Failed payments <span className="count">{list.length}</span></h3>
+      {data && list.length === 0 && <Empty hint="Declined payments appear here.">No failed payments.</Empty>}
+      <Cards>
+        {list.map((p) => (
+          <RequestCard key={p.id} name={p.holderName} subtitle={`${p.fromStation} to ${p.toStation}`}
+            badge={<Badge status="rejected">Failed</Badge>} time={new Date(p.createdAt).toLocaleString()}>
+            <Facts items={[['Amount', `Rs. ${p.amountLkr}`], ['Phone', p.phone]]} />
+          </RequestCard>
+        ))}
+      </Cards>
+    </>
+  );
+}
+
 /** Admin: season tickets with their payments. */
 export default function Tickets() {
   const [q, setQ] = useState('');
@@ -59,6 +78,7 @@ export default function Tickets() {
           </RequestCard>
         ))}
       </Cards>
+      <FailedPayments />
     </section>
   );
 }
