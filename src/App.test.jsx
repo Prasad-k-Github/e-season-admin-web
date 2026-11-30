@@ -228,3 +228,54 @@ describe('officer pages', () => {
     expect(await screen.findByText('Education Lead', { selector: 'strong' })).toBeInTheDocument();
   });
 });
+
+describe('passwords', () => {
+  it('forgot password: asks for a code, then sets the new password', async () => {
+    const calls = mockApi({
+      'POST /api/auth/staff/password/forgot': () => ({ sent: true, expiresInSeconds: 600, devCode: '123456' }),
+      'POST /api/auth/staff/password/reset': (b) => (b.code === '123456' ? { reset: true } : fail(400, 'reset_code_invalid', 'That code is incorrect or has expired. Ask for a new one')),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('E-mail'), 'edu@t.test');
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByLabelText('E-mail')).toHaveValue('edu@t.test');
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText(/your code is 123456/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Code'), '000000');
+    await user.type(screen.getByLabelText('New password (8+ characters)'), 'NewPass#1234');
+    await user.type(screen.getByLabelText('Confirm new password'), 'NewPass#1234');
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText(/incorrect or has expired/)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Code'));
+    await user.type(screen.getByLabelText('Code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText('Password changed')).toBeInTheDocument();
+    expect(calls.filter((c) => c.key.endsWith('/reset')).pop().body).toEqual({ email: 'edu@t.test', code: '123456', newPassword: 'NewPass#1234' });
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('admin sets a temporary password for a staff member', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/staff': () => [{ id: 'o1', fullName: 'Old Officer', email: 'old@t.test', role: 'institution_officer', institution: 'X', institutionId: 'i2', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' }],
+      'GET /api/admin/institutions': () => [],
+      'GET /api/stations': () => [],
+      'POST /api/admin/staff/o1/password': () => ({ changed: true }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Staff accounts' }));
+    await user.click(await screen.findByRole('button', { name: 'Set password' }));
+    const save = screen.getByRole('button', { name: 'Save password' });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText(/^Temporary password for/), 'Temp#12345');
+    await user.click(save);
+    expect(await screen.findByText('Temporary password set for old@t.test.')).toBeInTheDocument();
+    expect(calls.find((c) => c.key === 'POST /api/admin/staff/o1/password').body).toEqual({ newPassword: 'Temp#12345' });
+  });
+});

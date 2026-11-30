@@ -11,6 +11,8 @@ export default function StaffPage() {
   const stations = useLoad(useCallback(() => api.stations(), []));
   const [f, setF] = useState(empty);
   const [open, setOpen] = useState(null);
+  const [pwFor, setPwFor] = useState(null);
+  const [tempPw, setTempPw] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -81,13 +83,33 @@ export default function StaffPage() {
       <table>
         <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Status</th><th /></tr></thead>
         <tbody>{(staff.data || []).map((s) => (
-          <tr key={s.id}><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td>
+          <React.Fragment key={s.id}>
+          <tr><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td>
             <td>{s.approvalStatus === 'approved' && (
               <button className={s.isActive ? 'danger-outline' : 'ghost'} onClick={async () => {
                 setErr('');
                 try { await api.setStaffActive(s.id, !s.isActive); staff.reload(); } catch (x) { setErr(x.message); }
               }}>{s.isActive ? 'Disable' : 'Enable'}</button>
+            )}
+            {s.approvalStatus === 'approved' && (
+              <button className="ghost" onClick={() => { setPwFor(pwFor === s.id ? null : s.id); setTempPw(''); setErr(''); setMsg(''); }}>Set password</button>
             )}</td></tr>
+          {pwFor === s.id && (
+            <tr><td colSpan={6}>
+              <label>Temporary password for {s.fullName} (8+ characters). Tell them to change it in "My account".
+                <input type="text" value={tempPw} onChange={(e) => setTempPw(e.target.value)} autoComplete="off" />
+              </label>
+              <div className="row">
+                <button className="primary" disabled={tempPw.length < 8} onClick={async () => {
+                  setErr('');
+                  try { await api.setStaffPassword(s.id, tempPw); setMsg(`Temporary password set for ${s.email}.`); setPwFor(null); setTempPw(''); }
+                  catch (x) { setErr(x.message); }
+                }}>Save password</button>
+                <button className="ghost" onClick={() => setPwFor(null)}>Cancel</button>
+              </div>
+            </td></tr>
+          )}
+          </React.Fragment>
         ))}</tbody>
       </table>
     </section>
