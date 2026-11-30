@@ -47,6 +47,12 @@ export default function Institutions() {
     } catch (x) { setErr(x.message); }
   }
 
+  async function toggle(i) {
+    setErr(''); setMsg('');
+    if (i.isActive && !window.confirm(`Disable ${i.name}? New employees will not be able to pick it.`)) return;
+    try { await api.setInstitutionActive(i.id, !i.isActive); reload(); } catch (x) { setErr(x.message); }
+  }
+
   const list = (data || []).filter((i) => `${i.name} ${i.officialRef || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
@@ -66,7 +72,9 @@ export default function Institutions() {
       {data && list.length === 0 && <Empty hint="Try a different search, or add the institution above.">No institutions found.</Empty>}
       <Cards>
         {list.map((i) => (
-          <RequestCard key={i.id} name={i.name} badge={<Badge status={i.isActive ? 'active' : 'disabled'}>{i.isActive ? 'Active' : 'Disabled'}</Badge>}>
+          <RequestCard key={i.id} name={i.name}
+            actions={<button className={i.isActive ? 'danger' : 'primary'} onClick={() => toggle(i)}>{i.isActive ? 'Disable' : 'Enable'}</button>}
+            badge={<Badge status={i.isActive ? 'active' : 'disabled'}>{i.isActive ? 'Active' : 'Disabled'}</Badge>}>
             <Facts items={[['Official number', <RefCell inst={i} onSaved={reload} />], ['Organisation code', <code>{i.orgAuthCode}</code>]]} />
           </RequestCard>
         ))}

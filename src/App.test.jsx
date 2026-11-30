@@ -433,3 +433,41 @@ describe('staff accounts are split by kind', () => {
     expect(screen.getByText('Gate Staff')).toBeInTheDocument();
   });
 });
+
+describe('admin tools', () => {
+  it('cancels a ticket with a reason', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/tickets': () => ({ total: 1, items: [{ id: 't1', holderName: 'Kamal Perera', fromStation: 'Fort', toStation: 'Galle', ticketClass: 'second',
+        validFrom: '2026-11-01', validTo: '2026-11-30', issuedAt: '2026-11-01T00:00:00Z', status: 'active', amountLkr: 400, paymentStatus: 'success' }] }),
+      'POST /api/admin/tickets/t1/cancel': () => ({ status: 'revoked' }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Tickets & payments' }));
+    expect(await screen.findByText('Kamal Perera')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel and refund' }));
+    await user.type(screen.getByPlaceholderText(/Reason/), 'Issued by mistake');
+    await user.click(screen.getByRole('button', { name: 'Confirm cancel' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/tickets/t1/cancel' && c.body.reason === 'Issued by mistake')).toBe(true));
+  });
+
+  it('switches a passenger account off with a reason', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/passengers': () => [{ id: 'p1', fullName: 'Nimali Silva', passengerType: 'private', verificationStatus: 'verified', phone: '+94771234567', email: null, nicLast4: '123V', createdAt: '2026-01-01T00:00:00Z', isDisabled: false }],
+      'POST /api/admin/passengers/p1/active': () => ({ isDisabled: true }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Passengers' }));
+    await user.click(await screen.findByRole('button', { name: 'Manage account' }));
+    await user.type(screen.getByLabelText('Reason for switching off'), 'Fake documents');
+    await user.click(screen.getByRole('button', { name: 'Switch account off' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/passengers/p1/active' && c.body.isDisabled === true && c.body.reason === 'Fake documents')).toBe(true));
+  });
+});

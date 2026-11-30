@@ -8,6 +8,39 @@ const STATUS = {
   verified: 'Verified', rejected: 'Rejected',
 };
 
+/** Everything the admin can do to one passenger, shown under the card. */
+function Tools({ p, onChanged }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState(p.phone || '');
+  const [email, setEmail] = useState(p.email || '');
+  const [pw, setPw] = useState('');
+  const [reason, setReason] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  async function run(fn, done) {
+    setErr(''); setMsg('');
+    try { await fn(); setMsg(done); onChanged(); } catch (x) { setErr(x.message); }
+  }
+  if (!open) return <button className="link" onClick={() => setOpen(true)}>Manage account</button>;
+  return (
+    <div className="tools">
+      <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+      <label>E-mail<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <button onClick={() => run(() => api.updatePassengerContact(p.id, { phone: phone !== p.phone ? phone : undefined, email: email && email !== p.email ? email : undefined }), 'Contact details saved.')}>Save contact details</button>
+      <label>Temporary password<input type="text" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
+      <button onClick={() => run(async () => { await api.setPassengerPassword(p.id, pw); setPw(''); }, 'Password changed. Tell the passenger.')}>Set password</button>
+      {!p.isDisabled && <label>Reason for switching off<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      <button className={p.isDisabled ? 'primary' : 'danger'}
+        onClick={() => run(() => api.setPassengerDisabled(p.id, !p.isDisabled, reason), p.isDisabled ? 'Account switched on.' : 'Account switched off.')}>
+        {p.isDisabled ? 'Switch account on' : 'Switch account off'}
+      </button>
+      {msg && <div className="ok">{msg}</div>}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
 /** Admin: find any passenger by name, phone, e-mail or the last 4 digits of the NIC. */
 export default function Passengers() {
   const [q, setQ] = useState('');
@@ -16,6 +49,7 @@ export default function Passengers() {
   const load = useCallback(() => api.passengers(applied.q, applied.status), [applied]);
   const { data, error, loading } = useLoad(load);
   const list = data || [];
+  const reload = () => setApplied((a) => ({ ...a }));
 
   return (
     <section className="wide">
@@ -34,10 +68,11 @@ export default function Passengers() {
       <Cards>
         {list.map((p) => (
           <RequestCard key={p.id} name={p.fullName} subtitle={p.passengerType}
-            badge={<Badge status={p.verificationStatus}>{STATUS[p.verificationStatus] || p.verificationStatus}</Badge>}
+            badge={p.isDisabled ? <Badge status="disabled">Switched off</Badge> : <Badge status={p.verificationStatus}>{STATUS[p.verificationStatus] || p.verificationStatus}</Badge>}
             time={`Registered ${new Date(p.createdAt).toLocaleDateString()}`}>
             <Facts items={[['Phone', p.phone], ['E-mail', p.email || '–'], ['NIC', `•••••${p.nicLast4}`],
               ['Institution', p.institution ? <>{p.institution}{p.employmentStatus === 'removed' && <small>removed by institution</small>}</> : undefined]]} />
+            <Tools p={p} onChanged={reload} />
           </RequestCard>
         ))}
       </Cards>
