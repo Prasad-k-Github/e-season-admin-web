@@ -408,3 +408,28 @@ describe('admin and institution tabs on the sign-in page', () => {
     expect(await screen.findByText(/Institution officers sign in on the Institution tab/)).toBeInTheDocument();
   });
 });
+
+describe('staff accounts are split by kind', () => {
+  it('shows officers, administrators and station staff on separate tabs', async () => {
+    mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],
+      'GET /api/admin/staff': () => [
+        { id: 'o1', fullName: 'Old Officer', email: 'old@t.test', role: 'institution_officer', institutionId: 'i2', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' },
+        { id: 'a1', fullName: 'Chief Admin', email: 'a@t.test', role: 'admin', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' },
+        { id: 's1', fullName: 'Gate Staff', email: 's@t.test', role: 'station_staff', isActive: true, approvalStatus: 'approved', createdAt: '2025-01-01T00:00:00Z' },
+      ],
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Staff accounts' }));
+    expect(await screen.findByText('Old Officer')).toBeInTheDocument();
+    expect(screen.queryByText('Chief Admin')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Administrators/ }));
+    expect(screen.getByText('Chief Admin')).toBeInTheDocument();
+    expect(screen.queryByText('Old Officer')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Station staff/ }));
+    expect(screen.getByText('Gate Staff')).toBeInTheDocument();
+  });
+});

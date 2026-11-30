@@ -16,6 +16,7 @@ function IdCard({ staffId }) {
   );
 }
 
+const GROUPS = [['institution_officer', 'Institution officers'], ['admin', 'Administrators'], ['station_staff', 'Station staff']];
 const ROLE = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 const empty = { fullName: '', email: '', password: '', role: 'institution_officer', institutionId: '', stationId: '' };
 
@@ -24,6 +25,7 @@ export default function StaffPage() {
   const inst = useLoad(api.institutions);
   const stations = useLoad(useCallback(() => api.stations(), []));
   const [f, setF] = useState(empty);
+  const [group, setGroup] = useState('institution_officer');
   const [open, setOpen] = useState(null);
   const [pwFor, setPwFor] = useState(null);
   const [tempPw, setTempPw] = useState('');
@@ -40,13 +42,25 @@ export default function StaffPage() {
     catch (x) { setErr(x.message); }
   }
 
-  const pending = (staff.data || []).filter((s) => s.approvalStatus === 'pending');
-  const others = (staff.data || []).filter((s) => s.approvalStatus !== 'pending');
+  const all = staff.data || [];
+  const countOf = (role) => all.filter((s) => s.role === role && (s.approvalStatus !== 'pending')).length;
+  const pending = group === 'institution_officer' ? all.filter((s) => s.approvalStatus === 'pending') : [];
+  const others = all.filter((s) => s.role === group && s.approvalStatus !== 'pending');
+  const pendingAll = all.filter((s) => s.approvalStatus === 'pending').length;
+  const pick = (role) => { setGroup(role); setF((x) => ({ ...x, role })); setOpen(null); setPwFor(null); setMsg(''); setErr(''); };
   const instName = (id) => (inst.data || []).find((i) => i.id === id)?.name || '';
   const stList = Array.isArray(stations.data) ? stations.data : (stations.data?.stations || []);
 
   return (
     <section className="wide full-width">
+      <div className="seg" role="tablist" aria-label="Kind of account">
+        {GROUPS.map(([role, label]) => (
+          <button key={role} role="tab" aria-selected={group === role} className={group === role ? 'seg-btn on' : 'seg-btn'} onClick={() => pick(role)}>
+            {label}<span className="chip-n">{countOf(role)}</span>
+            {role === 'institution_officer' && pendingAll > 0 && <span className="dot-new" title="Sign-ups waiting" />}
+          </button>
+        ))}
+      </div>
       {pending.length > 0 && (
         <>
           <h2>Officer registrations waiting for approval <span className="count">{pending.length}</span></h2>
@@ -65,7 +79,7 @@ export default function StaffPage() {
           </Cards>
         </>
       )}
-      <h2>Staff accounts <span className="count">{others.length}</span></h2>
+      <h2>{GROUPS.find(([r]) => r === group)[1]} <span className="count">{others.length}</span></h2>
       <form className="card grid" onSubmit={add}>
         <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} /></label>
         <label>E-mail<input type="email" value={f.email} onChange={set('email')} required /></label>
@@ -130,7 +144,7 @@ export default function StaffPage() {
           </RequestCard>
         ))}
       </Cards>
-      {staff.data && others.length === 0 && <Empty>No staff accounts yet.</Empty>}
+      {staff.data && others.length === 0 && <Empty hint="Use the form above to create one.">{`No ${GROUPS.find(([r]) => r === group)[1].toLowerCase()} yet.`}</Empty>}
     </section>
   );
 }

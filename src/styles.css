@@ -259,3 +259,4 @@ button.stat:hover:not(:disabled) { border-color:var(--amethyst); box-shadow:0 1p
 @media (max-width:1250px) { .filter-row .chips { flex-wrap:wrap; } }
 .filter-row { flex-wrap:nowrap; } .filter-row .fcol select { min-width:150px; }
 @media (max-width:900px) { .filter-row { flex-wrap:wrap; } }
+.dot-new { width:.55rem; height:.55rem; border-radius:50%; background:var(--gold); }
