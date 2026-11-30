@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
+import { Badge, Empty } from '../ui.jsx';
 
 const CLASSES = { first: 'First', second: 'Second', third: 'Third' };
 const PERIODS = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };
@@ -37,14 +38,104 @@ function Stations({ stations, reload }) {
   );
 }
 
+const PTYPES = { private: 'Private', government: 'Government', both: 'Both' };
+const PAGE = 25;
+
+/** One row of chips for a category. Clicking the active chip clears it. */
+function Chips({ label, options, counts, value, onChange }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      <span className="chips-label">{label}</span>
+      {Object.entries(options).map(([k, v]) => (
+        <button type="button" key={k} className={`chip${value === k ? ' on' : ''}`} aria-pressed={value === k}
+          onClick={() => onChange(value === k ? '' : k)}>
+          {v} <span className="chip-n">{counts?.[k] ?? 0}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FareRow({ r, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState(String(r.amountLkr));
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function save() {
+    setErr('');
+    try { await api.updateFare(r.id, Number(amount)); setEditing(false); onChanged(); } catch (x) { setErr(x.message); }
+  }
+  async function remove() {
+    setErr('');
+    try { await api.deleteFare(r.id); onChanged(); } catch (x) { setErr(x.message); }
+  }
+  return (
+    <tr>
+      <td>{r.fromStation} → {r.toStation}</td>
+      <td><Badge tone="muted">{CLASSES[r.ticketClass]}</Badge></td>
+      <td>{PERIODS[r.period]}</td>
+      <td>{r.passengerType ? PTYPES[r.passengerType] : 'Both'}</td>
+      <td className="num">
+        {editing
+          ? <input className="amount" type="number" min="0" step="0.01" aria-label={`Amount for ${r.fromStation} to ${r.toStation}`} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+          : r.amountLkr.toLocaleString()}
+        {err && <small className="bad-text">{err}</small>}
+      </td>
+      <td>{dateOnly(r.effectiveFrom)}</td>
+      <td className="actions">
+        {editing ? (<><button className="link" onClick={save}>Save</button><button className="link" onClick={() => { setEditing(false); setAmount(String(r.amountLkr)); }}>Cancel</button></>)
+          : confirm ? (<><button className="link bad-text" onClick={remove}>Confirm delete</button><button className="link" onClick={() => setConfirm(false)}>Keep</button></>)
+            : (<><button className="link" onClick={() => setEditing(true)}>Edit</button><button className="link bad-text" onClick={() => setConfirm(true)}>Delete</button></>)}
+      </td>
+    </tr>
+  );
+}
+
+function ImportFares({ onDone }) {
+  const [csv, setCsv] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState('');
+
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    if (file) setCsv(await file.text());
+  }
+  async function send(e) {
+    e.preventDefault(); setErr(''); setRes(null); setBusy(true);
+    try { setRes(await api.importFares(csv)); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <form className="import" onSubmit={send}>
+      <p className="hint">Upload or paste a CSV with the columns <code>From, To, Class, Season, Passenger type, Amount LKR, Effective from</code>.
+        Class is first, second or third; Season is weekly, monthly or quarterly; Passenger type is Both, Government or Private. A row that matches an existing fare updates its amount.</p>
+      <label>CSV file<input type="file" accept=".csv,text/csv" onChange={pick} /></label>
+      <label>Or paste the rows<textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder="From,To,Class,Season,Passenger type,Amount LKR" /></label>
+      <button className="primary" disabled={busy || !csv.trim()}>{busy ? 'Importing…' : 'Import fares'}</button>
+      {err && <div className="error">{err}</div>}
+      {res && (
+        <div className={res.errors.length ? 'error' : 'ok'}>
+          {res.added} added, {res.updated} updated, {res.errors.length} skipped.
+          {res.errors.slice(0, 10).map((x) => <small key={x.line}>Line {x.line}: {x.message}</small>)}
+        </div>
+      )}
+    </form>
+  );
+}
+
 function Fares({ stations }) {
-  const { data, error, reload } = useLoad(api.fares);
+  const [filters, setFilters] = useState({ q: '', ticketClass: '', period: '', passengerType: '' });
+  const [page, setPage] = useState(0);
+  const load = useCallback(() => api.fares({ ...filters, limit: PAGE, offset: page * PAGE }), [filters, page]);
+  const { data, error, reload } = useLoad(load);
+  const [panel, setPanel] = useState('');
   const empty = { fromStationId: '', toStationId: '', ticketClass: 'second', period: 'monthly', passengerType: '', amountLkr: '' };
   const [f, setF] = useState(empty);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [q, setQ] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const filter = (k) => (v) => { setFilters((x) => ({ ...x, [k]: v })); setPage(0); };
 
   async function add(e) {
     e.preventDefault(); setErr(''); setMsg('');
@@ -58,31 +149,59 @@ function Fares({ stations }) {
   }
 
   const opts = stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>);
-  const rows = (data || []).filter((r) => `${r.fromStation} ${r.toStation}`.toLowerCase().includes(q.toLowerCase()));
+  const items = data?.items || [];
+  const total = data?.total || 0;
+  const cat = data?.categories || {};
+  const anyFilter = Object.values(filters).some(Boolean);
 
   return (
     <div className="card">
-      <h2>Fares <span className="count">{(data || []).length}</span></h2>
-      <p className="muted">One row per route, class, season type and passenger type. Leave passenger type empty for both. The monthly rate is used for quarterly seasons of government passengers.</p>
-      <form className="grid" onSubmit={add}>
-        <label>From<select value={f.fromStationId} onChange={set('fromStationId')} required><option value="">Select…</option>{opts}</select></label>
-        <label>To<select value={f.toStationId} onChange={set('toStationId')} required><option value="">Select…</option>{opts}</select></label>
-        <label>Class<select value={f.ticketClass} onChange={set('ticketClass')}>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Season type<select value={f.period} onChange={set('period')}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Passenger type<select value={f.passengerType} onChange={set('passengerType')}><option value="">Both</option><option value="private">Private</option><option value="government">Government</option></select></label>
-        <label>Amount (LKR)<input type="number" min="0" step="0.01" value={f.amountLkr} onChange={set('amountLkr')} required /></label>
-        <div className="full"><button className="primary">Add fare</button></div>
-      </form>
+      <div className="bar">
+        <h2>Fares <span className="count">{total}</span></h2>
+        <div className="row">
+          <button className={panel === 'add' ? 'tab-btn on' : 'tab-btn'} onClick={() => setPanel(panel === 'add' ? '' : 'add')}>Add a fare</button>
+          <button className={panel === 'import' ? 'tab-btn on' : 'tab-btn'} onClick={() => setPanel(panel === 'import' ? '' : 'import')}>Import CSV</button>
+        </div>
+      </div>
+      <p className="hint">Fares live in the database. One row per route, class, season type and passenger type. The monthly rate is used for quarterly seasons of government passengers.</p>
+
+      {panel === 'add' && (
+        <form className="grid panel" onSubmit={add}>
+          <label>From<select value={f.fromStationId} onChange={set('fromStationId')} required><option value="">Select…</option>{opts}</select></label>
+          <label>To<select value={f.toStationId} onChange={set('toStationId')} required><option value="">Select…</option>{opts}</select></label>
+          <label>Class<select value={f.ticketClass} onChange={set('ticketClass')}>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label>Season type<select value={f.period} onChange={set('period')}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label>Passenger type<select value={f.passengerType} onChange={set('passengerType')}><option value="">Both</option><option value="private">Private</option><option value="government">Government</option></select></label>
+          <label>Amount (LKR)<input type="number" min="0" step="0.01" value={f.amountLkr} onChange={set('amountLkr')} required /></label>
+          <div className="full"><button className="primary">Add fare</button></div>
+        </form>
+      )}
+      {panel === 'import' && <div className="panel"><ImportFares onDone={reload} /></div>}
       {msg && <div className="ok">{msg}</div>}{(err || error) && <div className="error">{err || error}</div>}
-      <input placeholder="Filter by station name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '.8rem 0', maxWidth: 320 }} />
-      <table>
-        <thead><tr><th>Route</th><th>Class</th><th>Season</th><th>For</th><th>LKR</th><th>From</th></tr></thead>
-        <tbody>{rows.slice(0, 200).map((r) => (
-          <tr key={r.id}><td>{r.fromStation} → {r.toStation}</td><td>{CLASSES[r.ticketClass]}</td><td>{PERIODS[r.period]}</td>
-            <td>{r.passengerType || 'Both'}</td><td>{r.amountLkr.toLocaleString()}</td><td>{dateOnly(r.effectiveFrom)}</td></tr>
-        ))}</tbody>
-      </table>
-      {rows.length > 200 && <p className="muted">Showing 200 of {rows.length}. Use the filter.</p>}
+
+      <div className="filters">
+        <input placeholder="Search by station name…" value={filters.q} onChange={(e) => filter('q')(e.target.value)} />
+        <Chips label="Class" options={CLASSES} counts={cat.ticketClass} value={filters.ticketClass} onChange={filter('ticketClass')} />
+        <Chips label="Season" options={PERIODS} counts={cat.period} value={filters.period} onChange={filter('period')} />
+        <Chips label="For" options={PTYPES} counts={cat.passengerType} value={filters.passengerType} onChange={filter('passengerType')} />
+        {anyFilter && <button className="link" onClick={() => { setFilters({ q: '', ticketClass: '', period: '', passengerType: '' }); setPage(0); }}>Clear filters</button>}
+      </div>
+
+      {data && items.length === 0 ? <Empty hint="Clear a filter, or add or import fares.">No fares match.</Empty> : (
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>Route</th><th>Class</th><th>Season</th><th>For</th><th>LKR</th><th>From</th><th /></tr></thead>
+            <tbody>{items.map((r) => <FareRow key={r.id} r={r} onChanged={reload} />)}</tbody>
+          </table>
+        </div>
+      )}
+      {total > PAGE && (
+        <div className="pager">
+          <button disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="muted">{page * PAGE + 1}–{Math.min((page + 1) * PAGE, total)} of {total}</span>
+          <button disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Next</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -67,7 +67,13 @@ export const api = {
   createStaff: (d) => post('/admin/staff', d),
   stations: () => json('/stations'),
   createStation: (d) => post('/admin/stations', d),
-  fares: () => json('/admin/fares'),
+  fares: (f = {}) => {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '' && v != null)).toString();
+    return json(`/admin/fares${qs ? `?${qs}` : ''}`);
+  },
+  importFares: (csv) => post('/admin/fares/import', { csv }),
+  updateFare: (id, amountLkr) => patch(`/admin/fares/${id}`, { amountLkr }),
+  deleteFare: (id) => json(`/admin/fares/${id}`, { method: 'DELETE' }),
   createFare: (d) => post('/admin/fares', d),
   windows: () => json('/admin/application-windows'),
   createWindow: (d) => post('/admin/application-windows', d),

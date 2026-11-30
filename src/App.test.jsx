@@ -279,3 +279,35 @@ describe('passwords', () => {
     expect(calls.find((c) => c.key === 'POST /api/admin/staff/o1/password').body).toEqual({ newPassword: 'Temp#12345' });
   });
 });
+
+describe('fares', () => {
+  it('filters by category, edits an amount and imports a CSV', async () => {
+    const item = { id: 'f1', fromStation: 'Colombo Fort', toStation: 'Galle', ticketClass: 'second', period: 'monthly', passengerType: null, amountLkr: 1000, effectiveFrom: '2026-01-01' };
+    const page = { total: 1, limit: 25, offset: 0, items: [item], categories: { ticketClass: { second: 1 }, period: { monthly: 1 }, passengerType: { both: 1 } } };
+    const calls = mockApi({
+      'GET /api/stations': () => [], 'GET /api/admin/fares': () => page, 'GET /api/admin/application-windows': () => [],
+      'PATCH /api/admin/fares/f1': () => ({ id: 'f1', amountLkr: 1200 }),
+      'POST /api/admin/fares/import': () => ({ added: 2, updated: 1, errors: [{ line: 4, message: 'Unknown station: X' }] }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Stations & fares' }));
+    expect(await screen.findByText('Colombo Fort → Galle')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Second/ }));
+    await waitFor(() => expect(calls.some((c) => c.search?.includes('ticketClass=second'))).toBe(true));
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const box = screen.getByLabelText('Amount for Colombo Fort to Galle');
+    await user.clear(box); await user.type(box, '1200');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.key.startsWith('PATCH'))?.body).toEqual({ amountLkr: 1200 }));
+
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    await user.type(screen.getByLabelText('Or paste the rows'), 'From,To');
+    await user.click(screen.getByRole('button', { name: 'Import fares' }));
+    expect(await screen.findByText(/2 added, 1 updated, 1 skipped/)).toBeInTheDocument();
+    expect(screen.getByText('Line 4: Unknown station: X')).toBeInTheDocument();
+  });
+});
