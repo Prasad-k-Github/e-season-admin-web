@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 
+function AuthShell({ children }) {
+  return (
+    <div className="auth">
+      <div className="auth-hero">
+        <div className="brand"><img src="/train_logo.png" alt="" />E-Season <span>Admin</span></div>
+        <h1>Season tickets, checked and approved in one place.</h1>
+        <p>Verify passengers, confirm employees and keep fares up to date for Sri Lanka Railways.</p>
+      </div>
+      <div className="auth-panel">{children}</div>
+    </div>
+  );
+}
+
 function RegisterOfficer({ onBack }) {
   const [institutions, setInstitutions] = useState([]);
   const [f, setF] = useState({ fullName: '', email: '', password: '', confirm: '', institutionId: '' });
@@ -24,8 +37,7 @@ function RegisterOfficer({ onBack }) {
 
   if (done) {
     return (
-      <div className="card">
-        <img className="logo" src="/train_logo.png" alt="" />
+      <div className="auth-card">
         <h1>Registration sent</h1>
         <p className="muted">An administrator has to approve your account before you can sign in. Try signing in again later.</p>
         <button className="primary" onClick={onBack}>Back to sign in</button>
@@ -33,8 +45,7 @@ function RegisterOfficer({ onBack }) {
     );
   }
   return (
-    <form className="card" onSubmit={submit}>
-      <img className="logo" src="/train_logo.png" alt="" />
+    <form className="auth-card" onSubmit={submit}>
       <h1>Officer <span>registration</span></h1>
       <p className="muted">For officers of an institution. An administrator approves new accounts.</p>
       <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} autoFocus /></label>
@@ -81,8 +92,7 @@ function ForgotPassword({ onBack, initialEmail }) {
 
   if (step === 'done') {
     return (
-      <div className="card">
-        <img className="logo" src="/train_logo.png" alt="" />
+      <div className="auth-card">
         <h1>Password changed</h1>
         <p className="muted">You can now sign in with your new password.</p>
         <button className="primary" onClick={onBack}>Back to sign in</button>
@@ -91,8 +101,7 @@ function ForgotPassword({ onBack, initialEmail }) {
   }
   if (step === 'reset') {
     return (
-      <form className="card" onSubmit={reset}>
-        <img className="logo" src="/train_logo.png" alt="" />
+      <form className="auth-card" onSubmit={reset}>
         <h1>Choose a <span>new password</span></h1>
         <p className="muted">If an account exists for {email}, a 6-digit code was e-mailed to it. The code works for 10 minutes.</p>
         {devCode && <div className="ok">Demo mode: your code is {devCode}</div>}
@@ -108,8 +117,7 @@ function ForgotPassword({ onBack, initialEmail }) {
     );
   }
   return (
-    <form className="card" onSubmit={ask}>
-      <img className="logo" src="/train_logo.png" alt="" />
+    <form className="auth-card" onSubmit={ask}>
       <h1>Forgot <span>password</span></h1>
       <p className="muted">Enter your staff e-mail. We send a 6-digit code to it.</p>
       <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
@@ -138,14 +146,13 @@ export default function Login({ onLogin }) {
     finally { setBusy(false); }
   }
 
-  if (forgot) return <div className="login"><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></div>;
-  if (registering) return <div className="login"><RegisterOfficer onBack={() => setRegistering(false)} /></div>;
+  if (forgot) return <AuthShell><ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /></AuthShell>;
+  if (registering) return <AuthShell><RegisterOfficer onBack={() => setRegistering(false)} /></AuthShell>;
 
   return (
-    <div className="login">
-      <form className="card" onSubmit={submit}>
-        <img className="logo" src="/train_logo.png" alt="" />
-        <h1>E-Season <span>Admin</span></h1>
+    <AuthShell>
+      <form className="auth-card" onSubmit={submit}>
+        <h1>Sign in</h1>
         <p className="muted">Sign in with your staff account.</p>
         <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
@@ -154,6 +161,6 @@ export default function Login({ onLogin }) {
         <p className="muted switch"><button type="button" className="link" onClick={() => setForgot(true)}>Forgot password?</button></p>
         <p className="muted switch">Institution officer without an account? <button type="button" className="link" onClick={() => setRegistering(true)}>Register here</button></p>
       </form>
-    </div>
+    </AuthShell>
   );
 }

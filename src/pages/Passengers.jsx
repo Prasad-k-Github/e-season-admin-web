@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
+import { Avatar, Badge, Empty } from '../ui.jsx';
 
 const STATUS = {
   pending_institution_approval: 'Waiting for institution', pending_verification: 'Waiting for identity check',
@@ -29,19 +30,19 @@ export default function Passengers() {
       </form>
       {error && <div className="error">{error}</div>}
       {loading && !data && <p className="muted">Loading…</p>}
-      {data && list.length === 0 && <p className="muted">No passengers found.</p>}
+      {data && list.length === 0 && <Empty hint="Try a different name, phone number or status.">No passengers found.</Empty>}
       {list.length > 0 && (
-        <table>
+        <div className="table-scroll"><table>
           <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Phone</th><th>E-mail</th><th>NIC</th><th>Institution</th><th>Registered</th></tr></thead>
           <tbody>{list.map((p) => (
             <tr key={p.id}>
-              <td>{p.fullName}</td><td>{p.passengerType}</td><td>{STATUS[p.verificationStatus] || p.verificationStatus}</td>
+              <td><span className="person"><Avatar name={p.fullName} /><strong>{p.fullName}</strong></span></td><td>{p.passengerType}</td><td><Badge status={p.verificationStatus}>{STATUS[p.verificationStatus] || p.verificationStatus}</Badge></td>
               <td>{p.phone}</td><td>{p.email || '–'}</td><td>•••••{p.nicLast4}</td>
               <td>{p.institution ? <>{p.institution}{p.employmentStatus === 'removed' && <small>removed by institution</small>}</> : '–'}</td>
               <td>{new Date(p.createdAt).toLocaleDateString()}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );

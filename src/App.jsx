@@ -12,6 +12,12 @@ import Employees from './pages/Employees.jsx';
 import Account from './pages/Account.jsx';
 import Overview from './pages/Overview.jsx';
 import Passengers from './pages/Passengers.jsx';
+import { Icon, Avatar } from './ui.jsx';
+
+const ICON = { overview: 'overview', queue: 'identity', passengers: 'users', apps: 'apps', institutions: 'building', staff: 'staff',
+  catalog: 'catalog', audit: 'audit', account: 'account', changes: 'changes', employees: 'employees', none: 'account' };
+const GROUP = { overview: 'Work', queue: 'Work', apps: 'Work', changes: 'Work', passengers: 'People', employees: 'People', staff: 'People',
+  institutions: 'Setup', catalog: 'Setup', audit: 'Setup', account: 'Me' };
 
 const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 
@@ -50,18 +56,24 @@ export default function App() {
 
   return (
     <div className="shell">
-      <header className="top">
+      <aside className="side">
         <div className="brand"><img src="/train_logo.png" alt="" />E-Season <span>Admin</span></div>
-        <nav>
-          {tabs.map(([key, label]) => (
-            <button key={key} className={key === active[0] ? 'tab on' : 'tab'} onClick={() => setTab(key)}>{label}</button>
+        <nav aria-label="Main">
+          {tabs.map(([key, label], i) => (
+            <React.Fragment key={key}>
+              {GROUP[key] && GROUP[key] !== GROUP[tabs[i - 1]?.[0]] && <div className="nav-group">{GROUP[key]}</div>}
+              <button className={key === active[0] ? 'tab on' : 'tab'} aria-current={key === active[0] ? 'page' : undefined} onClick={() => setTab(key)}>
+                <Icon name={ICON[key]} />{label}
+              </button>
+            </React.Fragment>
           ))}
         </nav>
         <div className="who">
+          <Avatar name={user.staff.fullName} size={36} />
           <div><strong>{user.staff.fullName}</strong><small>{ROLE_LABEL[role] || role}</small></div>
-          <button className="ghost" onClick={() => { session.clear(); setUser(null); }}>Sign out</button>
+          <button className="ghost" title="Sign out" onClick={() => { session.clear(); setUser(null); }}><Icon name="out" size={18} /><span className="sr">Sign out</span></button>
         </div>
-      </header>
+      </aside>
       <main><Page role={role} goTo={setTab} onRenamed={() => setUser(session.get())} /></main>
     </div>
   );
