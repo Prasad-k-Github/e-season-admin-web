@@ -7,17 +7,21 @@ import Institutions from './pages/Institutions.jsx';
 import StaffPage from './pages/Staff.jsx';
 import Audit from './pages/Audit.jsx';
 import Catalog from './pages/Catalog.jsx';
+import Changes from './pages/Changes.jsx';
+import Employees from './pages/Employees.jsx';
+import Account from './pages/Account.jsx';
 
 const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution officer', station_staff: 'Station staff' };
 
 function tabsFor(role) {
   if (role === 'admin') {
-    return [['queue', 'Identity checks', Queue], ['institutions', 'Institutions', Institutions],
-      ['staff', 'Staff accounts', StaffPage],
-      ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit]];
+    return [['queue', 'Identity checks', Queue], ['apps', 'Season applications', Applications],
+      ['institutions', 'Institutions', Institutions], ['staff', 'Staff accounts', StaffPage],
+      ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit], ['account', 'My account', Account]];
   }
   if (role === 'institution_officer') {
-    return [['queue', 'Employee approvals', Queue], ['apps', 'Season applications', Applications]];
+    return [['queue', 'New employees', Queue], ['changes', 'Profile changes', Changes],
+      ['employees', 'Employees', Employees], ['account', 'My account', Account]];
   }
   return [['none', 'Not available', () => (
     <p className="muted">Station staff use the station app. This web console is for administrators and institution officers.</p>
@@ -55,7 +59,7 @@ export default function App() {
           <button className="ghost" onClick={() => { session.clear(); setUser(null); }}>Sign out</button>
         </div>
       </header>
-      <main><Page role={role} /></main>
+      <main><Page role={role} onRenamed={() => setUser(session.get())} /></main>
     </div>
   );
 }

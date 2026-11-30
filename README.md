@@ -4,8 +4,10 @@ React (Vite) console for the E-Season backend. Free to run: everything is local.
 
 | Role | What they see |
 |---|---|
-| Administrator | Identity checks (NIC + photo review, approve/reject), institutions (creates the organisation code), staff accounts, audit log |
-| Institution officer | Employee confirmations for their institution, season application approvals |
+| Administrator | Identity checks (NIC + photo review), season applications (all, can reject unpaid ones), institutions (creates the organisation code), staff accounts (and approves officers who registered themselves), stations & fares, audit log, own account |
+| Institution officer | New employees to confirm, profile changes / transfers addressed to their institution, employee list (can remove people), own account |
+
+Officers can sign up on the login page ("Register here"); an administrator approves the account first. Season applications no longer need an officer.
 
 Station staff use the station app, not this console.
 

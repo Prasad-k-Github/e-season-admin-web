@@ -51,3 +51,8 @@ th,td { text-align:left; padding:.55rem .8rem; border-bottom:1px solid var(--lin
 
 .check { display:flex; align-items:center; gap:.4rem; white-space:nowrap; margin:0; } .check input { width:auto; }
 .inline { flex-wrap:wrap; align-items:center; } .inline input[type=text],.inline input:not([type]) { max-width:240px; }
+
+.tag { display:inline-block; background:#efe9f6; color:var(--brand); border-radius:999px; padding:.1rem .7rem; font-size:.85rem; font-weight:600; }
+.link { background:none; border:0; padding:0; color:var(--brand); text-decoration:underline; font-weight:600; }
+.switch { text-align:center; margin:1rem 0 0; }
+td small { color:var(--muted); } dd s { color:var(--muted); }

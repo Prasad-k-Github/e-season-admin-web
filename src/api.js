@@ -35,6 +35,7 @@ async function raw(path, opts = {}) {
 
 const json = async (path, opts) => (await raw(path, opts)).json();
 const post = (path, body) => json(path, { method: 'POST', body: JSON.stringify(body || {}) });
+const patch = (path, body) => json(path, { method: 'PATCH', body: JSON.stringify(body || {}) });
 
 export const api = {
   login: (email, password) => post('/auth/staff/login', { email, password }),
@@ -43,8 +44,17 @@ export const api = {
   docBlobUrl: async (id, type) => URL.createObjectURL(await (await raw(`/staff/users/${id}/docs/${type}`)).blob()),
   institutionDecision: (id, decision, reason) => post(`/staff/users/${id}/institution-decision`, { decision, reason }),
   verificationDecision: (id, decision, reason) => post(`/staff/users/${id}/verification-decision`, { decision, reason }),
-  pendingApplications: () => json('/staff/applications/pending'),
-  applicationDecision: (id, decision, reason) => post(`/staff/applications/${id}/decision`, { decision, reason }),
+  publicInstitutions: () => json('/institutions'),
+  registerOfficer: (d) => post('/auth/staff/register-officer', d),
+  me: () => json('/staff/me'),
+  updateMe: (d) => patch('/staff/me', d),
+  employees: (status = 'active') => json(`/staff/employees?status=${status}`),
+  removeEmployee: (id, reason) => post(`/staff/employees/${id}/remove`, { reason }),
+  employmentChanges: () => json('/staff/employment-changes'),
+  employmentDecision: (id, decision, reason) => post(`/staff/employment-changes/${id}/decision`, { decision, reason }),
+  officerDecision: (id, decision, reason) => post(`/admin/staff/${id}/decision`, { decision, reason }),
+  applications: (status) => json(`/admin/applications${status ? `?status=${status}` : ''}`),
+  rejectApplication: (id, reason) => post(`/admin/applications/${id}/reject`, { reason }),
   institutions: () => json('/admin/institutions'),
   createInstitution: (name) => post('/admin/institutions', { name }),
   staff: () => json('/admin/staff'),

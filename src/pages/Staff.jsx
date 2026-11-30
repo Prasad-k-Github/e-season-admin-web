@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { api } from '../api.js';
 import useLoad from './useLoad.js';
+import DecisionBox from './DecisionBox.jsx';
 
 const empty = { fullName: '', email: '', password: '', role: 'institution_officer', institutionId: '', stationId: '' };
 
@@ -9,6 +10,7 @@ export default function StaffPage() {
   const inst = useLoad(api.institutions);
   const stations = useLoad(useCallback(() => api.stations(), []));
   const [f, setF] = useState(empty);
+  const [open, setOpen] = useState(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -22,11 +24,28 @@ export default function StaffPage() {
     catch (x) { setErr(x.message); }
   }
 
+  const pending = (staff.data || []).filter((s) => s.approvalStatus === 'pending');
   const instName = (id) => (inst.data || []).find((i) => i.id === id)?.name || '';
   const stList = Array.isArray(stations.data) ? stations.data : (stations.data?.stations || []);
 
   return (
     <section className="wide">
+      {pending.length > 0 && (
+        <>
+          <h2>Officer registrations waiting for approval <span className="count">{pending.length}</span></h2>
+          {pending.map((p) => (
+            <div className="card app" key={p.id}>
+              <div className="app-head">
+                <div><strong>{p.fullName}</strong><small>{p.email}</small></div>
+                <div className="right"><strong>{p.institution || instName(p.institutionId)}</strong><small>{new Date(p.createdAt).toLocaleString()}</small></div>
+              </div>
+              {open === p.id ? (
+                <DecisionBox approveLabel="Approve officer" onDecide={async (d, r) => { await api.officerDecision(p.id, d, r); setOpen(null); staff.reload(); }} />
+              ) : <button className="ghost" onClick={() => setOpen(p.id)}>Review</button>}
+            </div>
+          ))}
+        </>
+      )}
       <h2>Staff accounts</h2>
       <form className="card grid" onSubmit={add}>
         <label>Full name<input value={f.fullName} onChange={set('fullName')} required minLength={3} /></label>
@@ -60,9 +79,9 @@ export default function StaffPage() {
       {msg && <div className="ok">{msg}</div>}
       {(err || staff.error) && <div className="error">{err || staff.error}</div>}
       <table>
-        <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Active</th></tr></thead>
+        <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Institution</th><th>Status</th></tr></thead>
         <tbody>{(staff.data || []).map((s) => (
-          <tr key={s.id}><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.isActive ? 'Yes' : 'No'}</td></tr>
+          <tr key={s.id}><td>{s.fullName}</td><td>{s.email}</td><td>{s.role}</td><td>{instName(s.institutionId)}</td><td>{s.approvalStatus === 'pending' ? 'Waiting for approval' : s.approvalStatus === 'rejected' ? 'Rejected' : s.isActive ? 'Active' : 'Disabled'}</td></tr>
         ))}</tbody>
       </table>
     </section>
