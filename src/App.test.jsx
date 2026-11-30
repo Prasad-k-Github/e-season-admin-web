@@ -311,3 +311,27 @@ describe('fares', () => {
     expect(screen.getByText('Line 4: Unknown station: X')).toBeInTheDocument();
   });
 });
+
+describe('institutions', () => {
+  it('adds an institution with an official number and edits a missing one', async () => {
+    const calls = mockApi({
+      'GET /api/admin/institutions': () => [{ id: 'i1', name: 'Ministry of Education', orgAuthCode: 'ORG-AAAA1111', officialRef: null, isActive: true }],
+      'POST /api/admin/institutions': (b) => ({ id: 'i2', name: b.name, officialRef: b.officialRef || null, orgAuthCode: 'ORG-BBBB2222' }),
+      'PATCH /api/admin/institutions/i1': () => ({ id: 'i1', officialRef: 'T-230' }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Institutions' }));
+    await user.type(await screen.findByLabelText('Institution name'), 'Department of Pensions');
+    await user.type(screen.getByLabelText('Official number (optional)'), 'GZ-2024-01');
+    await user.click(screen.getByRole('button', { name: 'Add institution' }));
+    expect(await screen.findByText(/Organisation code: ORG-BBBB2222/)).toBeInTheDocument();
+    expect(calls.find((c) => c.key === 'POST /api/admin/institutions').body).toEqual({ name: 'Department of Pensions', officialRef: 'GZ-2024-01' });
+
+    await user.click(screen.getByRole('button', { name: /official number of Ministry of Education/ }));
+    await user.type(screen.getByLabelText('Official number for Ministry of Education'), 'T-230');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.key.startsWith('PATCH'))?.body).toEqual({ officialRef: 'T-230' }));
+  });
+});
