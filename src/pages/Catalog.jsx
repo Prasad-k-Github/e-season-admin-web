@@ -11,6 +11,7 @@ function Stations({ stations, reload }) {
   const [f, setF] = useState({ name: '', line: '', hasSeatReservation: false });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [q, setQ] = useState('');
 
   async function add(e) {
     e.preventDefault(); setErr(''); setMsg('');
@@ -30,10 +31,11 @@ function Stations({ stations, reload }) {
         <button className="primary">Add</button>
       </form>
       {msg && <div className="ok">{msg}</div>}{err && <div className="error">{err}</div>}
-      <table>
+      <input className="search" placeholder="Search stations…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="table-scroll"><table>
         <thead><tr><th>Name</th><th>Line</th><th>Seat reservation</th></tr></thead>
-        <tbody>{stations.map((s) => (<tr key={s.id}><td>{s.name}</td><td>{s.line || ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td></tr>))}</tbody>
-      </table>
+        <tbody>{stations.filter((s) => `${s.name} ${s.line || ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((s) => (<tr key={s.id}><td>{s.name}</td><td>{s.line || ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td></tr>))}</tbody>
+      </table></div>
     </div>
   );
 }
@@ -238,15 +240,26 @@ function Windows() {
   );
 }
 
+const SECTIONS = [['fares', 'Fares'], ['stations', 'Stations'], ['windows', 'Application windows']];
+
 export default function Catalog() {
   const st = useLoad(api.stations);
   const stations = Array.isArray(st.data) ? st.data : [];
+  const [section, setSection] = useState('fares');
   return (
-    <section className="wide">
+    <section className="wide full-width">
+      <div className="bar"><h2>Stations &amp; fares</h2></div>
+      <div className="seg" role="tablist" aria-label="Section">
+        {SECTIONS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={section === k} className={section === k ? 'seg-btn on' : 'seg-btn'} onClick={() => setSection(k)}>
+            {label}{k === 'stations' && stations.length ? <span className="chip-n">{stations.length}</span> : null}
+          </button>
+        ))}
+      </div>
       {st.error && <div className="error">{st.error}</div>}
-      <Stations stations={stations} reload={st.reload} />
-      <Fares stations={stations} />
-      <Windows />
+      {section === 'fares' && <Fares stations={stations} />}
+      {section === 'stations' && <Stations stations={stations} reload={st.reload} />}
+      {section === 'windows' && <Windows />}
     </section>
   );
 }

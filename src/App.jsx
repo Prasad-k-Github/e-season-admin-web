@@ -23,10 +23,10 @@ const ROLE_LABEL = { admin: 'Administrator', institution_officer: 'Institution o
 
 function tabsFor(role) {
   if (role === 'admin') {
-    return [['overview', 'Overview', Overview], ['queue', 'Identity checks', Queue], ['passengers', 'Passengers', Passengers],
-      ['apps', 'Season applications', Applications],
-      ['institutions', 'Institutions', Institutions], ['staff', 'Staff accounts', StaffPage],
-      ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit], ['account', 'My account', Account]];
+    return [['overview', 'Overview', Overview], ['queue', 'Identity checks', Queue], ['apps', 'Season applications', Applications],
+      ['passengers', 'Passengers', Passengers], ['staff', 'Staff accounts', StaffPage],
+      ['institutions', 'Institutions', Institutions], ['catalog', 'Stations & fares', Catalog], ['audit', 'Audit log', Audit],
+      ['account', 'My account', Account]];
   }
   if (role === 'institution_officer') {
     return [['queue', 'New employees', Queue], ['changes', 'Profile changes', Changes],

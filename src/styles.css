@@ -116,7 +116,8 @@ td .person { display:flex; align-items:center; gap:.7rem; } td .person strong { 
 .who .avatar { background:var(--gold); color:var(--ink); } .who > div { flex:1; min-width:0; }
 .who strong { display:block; color:#fff; font-size:.92rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .who small { color:rgba(232,225,245,.6); }
 .who .ghost { color:#e8e1f5; border-color:rgba(255,255,255,.25); padding:.4rem .55rem; display:grid; place-items:center; } .who .ghost:hover:not(:disabled){ background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.4); }
-main { padding:2rem 2.4rem 3rem; max-width:1240px; width:100%; }
+main { padding:2rem 2.4rem 3rem; width:100%; min-width:0; max-width:1700px; }
+.card.flat { box-shadow:none; }
 main > section > .bar:first-child h2,main > section > h2:first-child { font-size:1.6rem; }
 
 /* ----- overview: the departure board is the one loud thing ----- */
@@ -184,3 +185,12 @@ button.stat:hover:not(:disabled) { border-color:var(--amethyst); box-shadow:0 1p
 .bad-text { color:var(--bad); } small.bad-text { margin-top:.2rem; }
 .pager { display:flex; align-items:center; justify-content:center; gap:1rem; margin-top:1rem; }
 .error small, .ok small { color:inherit; opacity:.9; }
+
+/* ----- sections inside a page ----- */
+.seg { display:inline-flex; gap:.25rem; padding:.3rem; background:#ebe6f4; border-radius:14px; margin-bottom:1.1rem; flex-wrap:wrap; }
+.seg-btn { border:0; background:transparent; padding:.5rem 1.1rem; border-radius:10px; color:var(--muted); font-weight:650; display:inline-flex; align-items:center; gap:.4rem; }
+.seg-btn:hover:not(:disabled) { background:rgba(255,255,255,.6); border:0; }
+.seg-btn.on { background:var(--paper); color:var(--ink); box-shadow:0 1px 3px rgba(26,5,51,.15); }
+.search { max-width:340px; margin-bottom:.9rem; }
+.full-width .card { padding:1.5rem 1.7rem; }
+.actions .link { text-decoration:none; } .actions .link:hover { text-decoration:underline; }
