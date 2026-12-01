@@ -9,26 +9,27 @@ const dateOnly = (d) => String(d || '').slice(0, 10);
 
 function StationRow({ s, reload }) {
   const [edit, setEdit] = useState(false);
-  const [f, setF] = useState({ name: s.name, line: s.line || '', hasSeatReservation: !!s.hasSeatReservation });
+  const [f, setF] = useState({ name: s.name, line: s.line || '', lineOrder: s.lineOrder ?? '', hasSeatReservation: !!s.hasSeatReservation });
   const [err, setErr] = useState('');
   async function save() {
     setErr('');
-    try { await api.updateStation(s.id, { name: f.name.trim(), line: f.line.trim(), hasSeatReservation: f.hasSeatReservation }); setEdit(false); reload(); } catch (x) { setErr(x.message); }
+    try { await api.updateStation(s.id, { name: f.name.trim(), line: f.line.trim(), lineOrder: f.lineOrder === '' ? null : Number(f.lineOrder), hasSeatReservation: f.hasSeatReservation }); setEdit(false); reload(); } catch (x) { setErr(x.message); }
   }
   if (!edit) {
-    return (<tr><td>{s.name}</td><td>{s.line || ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td>
+    return (<tr><td>{s.name}</td><td>{s.line || ''}</td><td>{s.lineOrder ?? ''}</td><td>{s.hasSeatReservation ? 'Yes' : ''}</td>
       <td><button className="link" onClick={() => setEdit(true)} aria-label={`Edit ${s.name}`}>Edit</button></td></tr>);
   }
   return (
     <tr><td><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label={`Name of ${s.name}`} /></td>
       <td><input value={f.line} onChange={(e) => setF({ ...f, line: e.target.value })} aria-label={`Line of ${s.name}`} /></td>
+      <td><input type="number" min="1" max="999" value={f.lineOrder} onChange={(e) => setF({ ...f, lineOrder: e.target.value })} aria-label={`Order on line of ${s.name}`} /></td>
       <td><input type="checkbox" checked={f.hasSeatReservation} onChange={(e) => setF({ ...f, hasSeatReservation: e.target.checked })} aria-label={`Seat reservation at ${s.name}`} /></td>
       <td><button className="link" onClick={save}>Save</button> <button className="link" onClick={() => setEdit(false)}>Cancel</button>{err && <small className="bad-text"> {err}</small>}</td></tr>
   );
 }
 
 function Stations({ stations, reload }) {
-  const [f, setF] = useState({ name: '', line: '', hasSeatReservation: false });
+  const [f, setF] = useState({ name: '', line: '', lineOrder: '', hasSeatReservation: false });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
@@ -36,8 +37,8 @@ function Stations({ stations, reload }) {
   async function add(e) {
     e.preventDefault(); setErr(''); setMsg('');
     try {
-      await api.createStation({ name: f.name.trim(), line: f.line.trim() || undefined, hasSeatReservation: f.hasSeatReservation });
-      setMsg(`Added ${f.name.trim()}.`); setF({ name: '', line: '', hasSeatReservation: false }); reload();
+      await api.createStation({ name: f.name.trim(), line: f.line.trim() || undefined, lineOrder: f.lineOrder === '' ? undefined : Number(f.lineOrder), hasSeatReservation: f.hasSeatReservation });
+      setMsg(`Added ${f.name.trim()}.`); setF({ name: '', line: '', lineOrder: '', hasSeatReservation: false }); reload();
     } catch (x) { setErr(x.message); }
   }
 
@@ -47,13 +48,14 @@ function Stations({ stations, reload }) {
       <form className="inline" onSubmit={add}>
         <input placeholder="Station name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} />
         <input placeholder="Line (e.g. Main)" value={f.line} onChange={(e) => setF({ ...f, line: e.target.value })} />
+        <input type="number" min="1" max="999" placeholder="Order on line (1 = first)" title="Position along the line; lets inspectors at stations between two ends check tickets" value={f.lineOrder} onChange={(e) => setF({ ...f, lineOrder: e.target.value })} />
         <label className="check"><input type="checkbox" checked={f.hasSeatReservation} onChange={(e) => setF({ ...f, hasSeatReservation: e.target.checked })} />Seat reservation</label>
         <button className="primary">Add</button>
       </form>
       {msg && <div className="ok">{msg}</div>}{err && <div className="error">{err}</div>}
       <input className="search" placeholder="Search stations…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="table-scroll"><table>
-        <thead><tr><th>Name</th><th>Line</th><th>Seat reservation</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Line</th><th>Order on line</th><th>Seat reservation</th><th></th></tr></thead>
         <tbody>{stations.filter((s) => `${s.name} ${s.line || ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((s) => <StationRow key={s.id} s={s} reload={reload} />)}</tbody>
       </table></div>
     </div>

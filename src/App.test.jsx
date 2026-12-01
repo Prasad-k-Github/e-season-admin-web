@@ -559,6 +559,24 @@ describe('admin tools', () => {
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/application-windows' && c.body.monthFor === '2027-01' && c.body.opensOn === '2026-12-25')).toBe(true));
   });
 
+  it('saves a station\'s order on its line', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/institutions': () => [],
+      'GET /api/stations': () => [{ id: 'st1', name: 'Panadura', line: 'Coastal', lineOrder: null, hasSeatReservation: true }],
+      'GET /api/admin/fares': () => ({ total: 0, limit: 30, offset: 0, items: [], categories: { ticketClass: {}, period: {}, passengerType: {} } }),
+      'PATCH /api/admin/stations/st1': () => ({ id: 'st1' }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Stations & fares' }));
+    await user.click(await screen.findByRole('tab', { name: /^Stations/ }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Panadura' }));
+    await user.type(screen.getByLabelText('Order on line of Panadura'), '7');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'PATCH /api/admin/stations/st1' && c.body.lineOrder === 7)).toBe(true));
+  });
+
   it('imports train times and warns that sample rows are invented', async () => {
     const calls = mockApi({
       'GET /api/admin/overview': () => OVERVIEW, 'GET /api/admin/institutions': () => [], 'GET /api/stations': () => [],

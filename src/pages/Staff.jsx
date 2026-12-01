@@ -37,7 +37,7 @@ export default function StaffPage() {
     e.preventDefault(); setErr(''); setMsg('');
     const body = { fullName: f.fullName.trim(), email: f.email.trim(), password: f.password, role: f.role };
     if (f.role === 'institution_officer') body.institutionId = f.institutionId;
-    if (f.role === 'station_staff' && f.stationId) body.stationId = f.stationId;
+    if (f.role === 'station_staff') body.stationId = f.stationId;
     try { await api.createStaff(body); setMsg(`Account created for ${body.email}.`); setF(empty); staff.reload(); }
     catch (x) { setErr(x.message); }
   }
@@ -100,9 +100,9 @@ export default function StaffPage() {
           </label>
         )}
         {f.role === 'station_staff' && (
-          <label>Station (optional)
-            <select value={f.stationId} onChange={set('stationId')}>
-              <option value="">None</option>
+          <label>Station (where they check tickets)
+            <select value={f.stationId} onChange={set('stationId')} required>
+              <option value="">Select…</option>
               {stList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
