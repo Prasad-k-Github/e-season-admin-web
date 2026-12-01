@@ -621,4 +621,23 @@ describe('admin tools', () => {
     expect(await screen.findByText('No photo changes waiting.')).toBeInTheDocument();
     expect(calls.some((c) => c.key === 'POST /api/admin/photo-changes/c1/decision' && c.body.decision === 'approved')).toBe(true);
   });
+
+  it('lists ticket scans and filters them by result', async () => {
+    const calls = mockApi({
+      'GET /api/admin/overview': () => OVERVIEW,
+      'GET /api/admin/scans': () => ({ total: 2, limit: 30, offset: 0, items: [
+        { id: 's1', result: 'valid', scannedAt: '2026-12-01T05:00:00Z', ticketId: 't1', holderName: 'Kasun Perera', fromStation: 'Colombo Fort', toStation: 'Galle', inspector: 'Nimal Inspector', station: 'Galle' },
+        { id: 's2', result: 'expired', scannedAt: '2026-12-01T04:00:00Z', ticketId: 't1', holderName: 'Kasun Perera', fromStation: 'Colombo Fort', toStation: 'Galle', inspector: null, station: null },
+      ] }),
+    });
+    signIn('admin');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Ticket scans' }));
+    expect(await screen.findByText('Nimal Inspector')).toBeInTheDocument();
+    expect(screen.getAllByText('Kasun Perera')).toHaveLength(2);
+    expect(screen.getByText('Not recorded')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Scan result'), 'expired');
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/admin/scans' && c.search.includes('result=expired'))).toBe(true));
+  });
 });
